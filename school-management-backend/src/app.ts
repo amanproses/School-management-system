@@ -6,16 +6,21 @@ import { pinoHttp } from 'pino-http';
 import { env } from './config/env.ts';
 import { logger } from './config/logger.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
+import { academicRoutes } from './modules/academics/academics.routes.ts';
 import { auditRoutes } from './modules/audit/audit.routes.ts';
 import { authRoutes } from './modules/auth/auth.routes.ts';
 import { fileRoutes } from './modules/files/files.routes.ts';
+import { feeSetupRoutes } from './modules/fees/fee-setup.routes.ts';
 import { gridViewRoutes } from './modules/grid-views/grid-views.routes.ts';
 import { healthRoutes } from './modules/health/health.routes.ts';
+import { platformRoutes } from './modules/platform/platform.routes.ts';
+import { registrationRoutes } from './modules/registrations/registrations.routes.ts';
 import { roleRoutes } from './modules/roles/roles.routes.ts';
+import { schoolRoutes } from './modules/school/school.routes.ts';
 import { userRoutes } from './modules/users/users.routes.ts';
 import type { ApiRouter } from './shared/http/router.ts';
 
-const modules: ApiRouter[] = [healthRoutes, authRoutes, userRoutes, roleRoutes, auditRoutes, gridViewRoutes, fileRoutes];
+const modules: ApiRouter[] = [healthRoutes, authRoutes, userRoutes, roleRoutes, auditRoutes, gridViewRoutes, fileRoutes, registrationRoutes, platformRoutes, schoolRoutes, academicRoutes, feeSetupRoutes];
 
 export function createApp() {
   const app = express();

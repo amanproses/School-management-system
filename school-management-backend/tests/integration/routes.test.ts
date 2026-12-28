@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { StoredFile, User } from '../../src/database/models/index.ts';
+import { AcademicSession, Department, Designation, FeeCategory, FeeStructure, Room, SchoolClass, Section, StoredFile, Subject, User } from '../../src/database/models/index.ts';
 import { runAsSchool } from '../../src/shared/context.ts';
 import { routeRegistry, type RouteInfo } from '../../src/shared/http/router.ts';
 import { roleTemplates } from '../../src/shared/rbac/role-templates.ts';
@@ -18,7 +18,10 @@ const bodies: Record<string, () => object> = {
   'put /users/:id/status': () => ({ status: 'inactive' }),
   'patch /roles/:id': () => ({ name: 'Taken Over' }),
   'put /roles/:id/status': () => ({ isActive: false }),
+  'put /academics/classes/:id/subjects': () => ({ subjects: [] }),
+  'put /fee-setup/structures/:id': () => feeStructureOfB,
 };
+let feeStructureOfB: object = {};
 const key = (r: RouteInfo) => `${r.method} ${r.path}`;
 const prefixOf = (path: string) => path.split('/:')[0]!;
 const schoolRoutes = () => routeRegistry.filter((r) => r.access === 'school' || r.access === 'school-member');
@@ -30,6 +33,25 @@ beforeAll(async () => {
   idsOfA['/users'] = user.id;
   idsOfA['/roles'] = a.roles.get('teacher')!.id;
   idsOfA['/files'] = await runAsSchool(a.id, async () => (await StoredFile.create({ storageKey: `${a.id}/logo/x.png`, originalName: 'x.png', mimeType: 'image/png', size: 1, category: 'logo' })).id);
+  const setup = async (tag: string) => {
+    const session = await AcademicSession.create({ name: `S ${tag}`, startsOn: '2026-04-01', endsOn: '2027-03-31' });
+    const schoolClass = await SchoolClass.create({ name: `C ${tag}`, code: `C${tag}` });
+    const category = await FeeCategory.create({ name: `F ${tag}` });
+    return { session, schoolClass, category };
+  };
+  await runAsSchool(a.id, async () => {
+    const { session, schoolClass, category } = await setup('A');
+    Object.assign(idsOfA, {
+      '/academics/sessions': session.id, '/academics/classes': schoolClass.id, '/fee-setup/categories': category.id,
+      '/academics/sections': (await Section.create({ classId: schoolClass.id, name: 'A' })).id, '/academics/subjects': (await Subject.create({ name: 'Sub A', code: 'SA' })).id,
+      '/academics/departments': (await Department.create({ name: 'Dep A' })).id, '/academics/designations': (await Designation.create({ name: 'Des A' })).id, '/academics/rooms': (await Room.create({ name: 'Room A' })).id,
+      '/fee-setup/structures': (await FeeStructure.create({ sessionId: session.id, classId: schoolClass.id, name: 'Fees A', totalAmount: '100.00' })).id,
+    });
+  });
+  await runAsSchool(b.id, async () => {
+    const { session, schoolClass, category } = await setup('B');
+    feeStructureOfB = { sessionId: session.id, classId: schoolClass.id, name: 'Fees B', items: [{ categoryId: category.id, amount: '100' }], installments: [{ name: 'One', dueOn: '2026-05-01', amount: '100' }] };
+  });
 });
 
 describe('tenant isolation over HTTP', () => {
@@ -45,6 +67,7 @@ describe('tenant isolation over HTTP', () => {
     const res = await adminB.get(`${route.path}?pageSize=100`);
     expect(res.status).toBe(200);
     expect(res.text).not.toContain(a.id);
+    expect(res.text).not.toContain('Fees A');
     for (const id of Object.values(idsOfA)) expect(res.text).not.toContain(id);
   });
   it('ignores a school id sent by the client', async () => {
@@ -67,6 +90,17 @@ describe('permission matrix', () => {
       expect([key(route), res.status]).toEqual([key(route), 403]);
     }
   });
+  it('keeps platform routes away from every school user, and school routes away from platform users', async () => {
+    const platform = await signIn(null, [], 'platform');
+    for (const route of routeRegistry.filter((x) => x.access === 'platform')) {
+      const res = await adminB.request(route.method, route.path.replace(/:\w+/g, crypto.randomUUID())).send({});
+      expect([key(route), res.status]).toEqual([key(route), 403]);
+    }
+    for (const route of schoolRoutes()) {
+      const res = await platform.request(route.method, route.path.replace(/:\w+/g, crypto.randomUUID())).send({});
+      expect([key(route), res.status]).toEqual([key(route), 403]);
+    }
+  });
   it('refuses every protected route to anonymous users', async () => {
     const { Client } = await import('../helpers/factory.ts');
     for (const route of routeRegistry.filter((r) => r.access !== 'public')) {
@@ -76,8 +110,8 @@ describe('permission matrix', () => {
   });
   it('keeps the list of public routes deliberate', () => {
     expect(routeRegistry.filter((r) => r.access === 'public').map(key).sort()).toEqual([
-      'get /auth/activation', 'get /health/live', 'get /health/ready', 'post /auth/activate', 'post /auth/forgot-password',
-      'post /auth/login', 'post /auth/logout', 'post /auth/refresh', 'post /auth/reset-password',
+      'get /auth/activation', 'get /health/live', 'get /health/ready', 'get /registrations/info', 'post /auth/activate', 'post /auth/forgot-password',
+      'post /auth/login', 'post /auth/logout', 'post /auth/refresh', 'post /auth/reset-password', 'post /registrations',
     ]);
   });
 });

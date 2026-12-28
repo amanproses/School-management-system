@@ -4,10 +4,12 @@ import { loadPermissions } from '../../middleware/authenticate.ts';
 import { audit } from '../../shared/audit.ts';
 import type { AuthContext, UserType } from '../../shared/auth-context.ts';
 import { runAsPlatform } from '../../shared/context.ts';
-import { conflict, forbidden, found, unprocessable } from '../../shared/errors.ts';
+import { conflict, forbidden, found, notFound, unprocessable } from '../../shared/errors.ts';
 import { SCHOOL_ADMIN } from '../../shared/rbac/role-templates.ts';
 import { createUserToken } from '../auth/auth.service.ts';
 
+/** Platform context has no school filter, so platform staff are limited to platform rows here. School staff are limited by the tenant guard. */
+const within = (auth: AuthContext) => (auth.userType === 'platform' ? { schoolId: null } : {});
 const adminRoleCode = (auth: AuthContext) => (auth.userType === 'platform' ? 'super_admin' : SCHOOL_ADMIN);
 
 export async function rolePermissionCodes(roleIds: string[]): Promise<Set<string>> {
@@ -19,8 +21,8 @@ export async function rolePermissionCodes(roleIds: string[]): Promise<Set<string
 /** Roles are looked up inside the tenant context, so another school's role is simply not found. */
 async function grantableRoles(auth: AuthContext, roleIds: string[]) {
   const ids = [...new Set(roleIds)];
-  const roles = await Role.findAll({ where: { id: ids } });
-  if (roles.length !== ids.length) throw found(null, 'Role');
+  const roles = await Role.findAll({ where: { id: ids, ...within(auth) } });
+  if (roles.length !== ids.length) throw notFound('Role');
   if (roles.some((r) => !r.isActive)) throw unprocessable('An inactive role cannot be assigned');
   if (!auth.holdsAll(await rolePermissionCodes(ids))) throw forbidden('You cannot assign a role with permissions you do not have');
   return roles;
@@ -28,7 +30,7 @@ async function grantableRoles(auth: AuthContext, roleIds: string[]) {
 
 /** Stops a limited administrator from taking over an account with more power than their own. */
 async function manageableUser(auth: AuthContext, id: string) {
-  const user = found(await User.findByPk(id), 'User');
+  const user = found(await User.findOne({ where: { id, ...within(auth) } }), 'User');
   if (user.userType === 'staff' || user.userType === 'platform') {
     if (!auth.holdsAll(await loadPermissions(id))) throw forbidden('You cannot manage a user with more access than you have');
   }
@@ -37,7 +39,7 @@ async function manageableUser(auth: AuthContext, id: string) {
 
 /** Locks the role row, so two administrators cannot remove each other at the same moment. */
 async function assertAdminRemains(auth: AuthContext, excludedUserId: string) {
-  const role = found(await Role.findOne({ where: { code: adminRoleCode(auth) }, lock: true }));
+  const role = found(await Role.findOne({ where: { code: adminRoleCode(auth), ...within(auth) }, lock: true }));
   const holders = await UserRole.findAll({ where: { roleId: role.id } });
   if (!holders.some((h) => h.userId === excludedUserId)) return;
   const others = holders.map((h) => h.userId).filter((id) => id !== excludedUserId);
