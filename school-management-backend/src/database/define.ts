@@ -64,11 +64,25 @@ export function defineModel<D extends Record<string, ModelAttributeColumnOptions
     ...columns,
   };
   const model = sequelize.define(name, attributes, { tableName, paranoid, updatedAt: updatedAt ? 'updatedAt' : false });
+  detachSnapshots(model);
   if (tenancy !== 'none') {
     guard(model, name);
     tenantModels.set(name, { model, tenancy });
   }
   return model as unknown as ModelStatic<Row<Attrs>>;
+}
+
+/**
+ * Sequelize's get() can return the live values of the record. A "before" snapshot would then change together with the record,
+ * and the audit log would see no difference. Returning a copy keeps snapshots fixed.
+ */
+function detachSnapshots(model: ModelStatic<Model>) {
+  const prototype = model.prototype as unknown as { get: (this: Model & { dataValues: object }, ...args: unknown[]) => unknown };
+  const original = prototype.get;
+  prototype.get = function (...args) {
+    const value = original.apply(this, args);
+    return value === this.dataValues ? { ...this.dataValues } : value;
+  };
 }
 
 /** Returns the school to filter by, or null for platform access. Throws when no context was established. */

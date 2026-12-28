@@ -68,6 +68,19 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | GET | `/academics/classes/:id/subjects` | `academic.view` or `academic.manage` |
 | PUT | `/academics/classes/:id/subjects` | `academic.manage` |
 
+### admissions
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/admissions` | `admission.view` |
+| GET | `/admissions/export` | `admission.view` |
+| GET | `/admissions/:id` | `admission.view` |
+| POST | `/admissions` | `admission.create` |
+| PATCH | `/admissions/:id` | `admission.update` |
+| POST | `/admissions/:id/status` | `admission.update` or `admission.approve` |
+| POST | `/admissions/:id/enrol` | `admission.approve` |
+| POST | `/admissions/:id/documents` | `admission.create` or `admission.update` |
+
 ### audit-logs
 
 | Method | Path | Access |
@@ -90,6 +103,31 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | POST | `/auth/change-password` | signed-in |
 | GET | `/auth/sessions` | signed-in |
 | DELETE | `/auth/sessions/:id` | signed-in |
+
+### employees
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/employees` | `employee.view` or `teacher.view` |
+| GET | `/employees/export` | `employee.view` or `teacher.view` |
+| GET | `/employees/me` | school-member |
+| POST | `/employees` | `employee.create` or `teacher.create` |
+| GET | `/employees/assignments` | `teacher.view` |
+| GET | `/employees/assignments/export` | `teacher.view` |
+| POST | `/employees/assignments` | `teacher.assign` |
+| PATCH | `/employees/assignments/:id` | `teacher.assign` |
+| DELETE | `/employees/assignments/:id` | `teacher.assign` |
+| GET | `/employees/attendance` | `employee_attendance.view` |
+| GET | `/employees/attendance/export` | `employee_attendance.view` |
+| GET | `/employees/attendance/day` | `employee_attendance.view` or `employee_attendance.mark` |
+| PUT | `/employees/attendance/day` | `employee_attendance.mark` |
+| DELETE | `/employees/documents/:id` | `employee.update` |
+| GET | `/employees/:id` | `employee.view` or `teacher.view` |
+| PATCH | `/employees/:id` | `employee.update` |
+| DELETE | `/employees/:id` | `employee.delete` |
+| POST | `/employees/:id/left` | `employee.update` |
+| POST | `/employees/:id/account` | `user.manage` |
+| POST | `/employees/:id/documents` | `employee.update` |
 
 ### fee-setup
 
@@ -130,6 +168,37 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 |---|---|---|
 | GET | `/health/live` | public |
 | GET | `/health/ready` | public |
+
+### leave
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/leave/types` | `leave.apply` or `leave.view` or `leave.approve` |
+| GET | `/leave/types/export` | `leave.apply` or `leave.view` or `leave.approve` |
+| GET | `/leave/types/:id` | `leave.apply` or `leave.view` or `leave.approve` |
+| POST | `/leave/types` | `leave.approve` |
+| PATCH | `/leave/types/:id` | `leave.approve` |
+| DELETE | `/leave/types/:id` | `leave.approve` |
+| GET | `/leave` | `leave.apply` or `leave.view` |
+| GET | `/leave/export` | `leave.apply` or `leave.view` |
+| GET | `/leave/balance` | `leave.apply` |
+| POST | `/leave` | `leave.apply` |
+| POST | `/leave/:id/review` | `leave.approve` |
+| POST | `/leave/:id/cancel` | `leave.apply` |
+
+### parents
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/parents` | `parent.view` or `parent.manage` |
+| GET | `/parents/export` | `parent.view` or `parent.manage` |
+| GET | `/parents/:id` | `parent.view` or `parent.manage` |
+| POST | `/parents` | `parent.manage` |
+| PATCH | `/parents/:id` | `parent.manage` |
+| DELETE | `/parents/:id` | `parent.manage` |
+| POST | `/parents/:id/children` | `parent.manage` |
+| DELETE | `/parents/links/:id` | `parent.manage` |
+| POST | `/parents/:id/account` | `parent.manage` |
 
 ### platform
 
@@ -192,6 +261,24 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | GET | `/school/onboarding` | `school.update` |
 | PUT | `/school/onboarding` | `school.update` |
 | POST | `/school/onboarding/finish` | `school.update` |
+
+### students
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/students` | `student.view` |
+| GET | `/students/export` | `student.view` |
+| POST | `/students` | `student.create` |
+| POST | `/students/promotion` | `student.promote` |
+| DELETE | `/students/documents/:id` | `student.documents` |
+| GET | `/students/:id` | `student.view` |
+| PATCH | `/students/:id` | `student.update` |
+| DELETE | `/students/:id` | `student.delete` |
+| PUT | `/students/:id/section` | `student.update` |
+| POST | `/students/:id/leave` | `student.promote` |
+| POST | `/students/:id/documents` | `student.documents` |
+| POST | `/students/:id/account` | `student.update` |
+| GET | `/students/:id/activity` | `audit.view` |
 
 ### users
 

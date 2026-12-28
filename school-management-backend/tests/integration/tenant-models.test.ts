@@ -18,6 +18,13 @@ beforeAll(async () => {
   });
 });
 
+it('keeps a snapshot unchanged when the record changes', () => {
+  const row = Department.build({ name: 'Before' });
+  const before = row.get({ plain: true });
+  row.set('name', 'After');
+  expect([before.name, row.name]).toEqual(['Before', 'After']);
+});
+
 describe('tenant guard on models', () => {
   it.each([...tenantModels.keys()])('%s refuses every query without a context', async (name) => {
     const { model } = tenantModels.get(name)!;

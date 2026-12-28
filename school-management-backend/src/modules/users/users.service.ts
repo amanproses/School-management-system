@@ -19,7 +19,7 @@ export async function rolePermissionCodes(roleIds: string[]): Promise<Set<string
 }
 
 /** Roles are looked up inside the tenant context, so another school's role is simply not found. */
-async function grantableRoles(auth: AuthContext, roleIds: string[]) {
+export async function grantableRoles(auth: AuthContext, roleIds: string[]) {
   const ids = [...new Set(roleIds)];
   const roles = await Role.findAll({ where: { id: ids, ...within(auth) } });
   if (roles.length !== ids.length) throw notFound('Role');
@@ -38,7 +38,7 @@ async function manageableUser(auth: AuthContext, id: string) {
 }
 
 /** Locks the role row, so two administrators cannot remove each other at the same moment. */
-async function assertAdminRemains(auth: AuthContext, excludedUserId: string) {
+export async function assertAdminRemains(auth: AuthContext, excludedUserId: string) {
   const role = found(await Role.findOne({ where: { code: adminRoleCode(auth), ...within(auth) }, lock: true }));
   const holders = await UserRole.findAll({ where: { roleId: role.id } });
   if (!holders.some((h) => h.userId === excludedUserId)) return;

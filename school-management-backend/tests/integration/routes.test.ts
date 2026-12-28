@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AcademicSession, Department, Designation, FeeCategory, FeeStructure, Room, SchoolClass, Section, StoredFile, Subject, User } from '../../src/database/models/index.ts';
+import { AcademicSession, Department, Designation, Employee, EmployeeDocument, EmployeeLeave, FeeCategory, FeeStructure, LeaveType, Parent, Room, SchoolClass, Section, StoredFile, Student, StudentAdmission, StudentDocument, StudentParent, Subject, TeacherAssignment, User } from '../../src/database/models/index.ts';
 import { runAsSchool } from '../../src/shared/context.ts';
 import { routeRegistry, type RouteInfo } from '../../src/shared/http/router.ts';
 import { roleTemplates } from '../../src/shared/rbac/role-templates.ts';
@@ -22,6 +22,22 @@ const bodies: Record<string, () => object> = {
   'put /fee-setup/structures/:id': () => feeStructureOfB,
 };
 let feeStructureOfB: object = {};
+const someId = crypto.randomUUID();
+Object.assign(bodies, {
+  'put /students/:id/section': () => ({ sectionId: someId }),
+  'post /students/:id/leave': () => ({ status: 'withdrawn', reason: 'Moved away' }),
+  'post /students/:id/documents': () => ({ name: 'Doc', fileId: someId }),
+  'post /students/:id/account': () => ({ email: 'taken-over@example.test' }),
+  'post /parents/:id/children': () => ({ studentId: someId, relation: 'mother' }),
+  'post /parents/:id/account': () => ({ email: 'taken-over@example.test' }),
+  'post /admissions/:id/status': () => ({ status: 'applied' }),
+  'post /admissions/:id/enrol': () => ({ sectionId: someId }),
+  'post /admissions/:id/documents': () => ({ name: 'Doc', fileId: someId }),
+  'post /employees/:id/account': () => ({ email: 'taken-over@example.test', roleIds: [b.roles.get('staff')!.id] }),
+  'post /employees/:id/documents': () => ({ name: 'Doc', fileId: someId }),
+  'patch /employees/assignments/:id': () => ({ employeeId: someId }),
+  'post /leave/:id/review': () => ({ status: 'approved' }),
+});
 const key = (r: RouteInfo) => `${r.method} ${r.path}`;
 const prefixOf = (path: string) => path.split('/:')[0]!;
 const schoolRoutes = () => routeRegistry.filter((r) => r.access === 'school' || r.access === 'school-member');
@@ -48,7 +64,25 @@ beforeAll(async () => {
       '/fee-setup/structures': (await FeeStructure.create({ sessionId: session.id, classId: schoolClass.id, name: 'Fees A', totalAmount: '100.00' })).id,
     });
   });
+  await runAsSchool(a.id, async () => {
+    const [sessionId, classId, sectionId, fileId] = [idsOfA['/academics/sessions']!, idsOfA['/academics/classes']!, idsOfA['/academics/sections']!, idsOfA['/files']!];
+    const person = { firstName: 'Secret', fullName: 'Secret Person', phone: '+91 9000000009' };
+    const student = await Student.create({ ...person, admissionNumber: 'A1', admittedOn: '2026-04-01' });
+    const parent = await Parent.create({ name: 'Secret Parent', phone: '+91 9000000009' });
+    const employee = await Employee.create({ ...person, employeeCode: 'E1', joinedOn: '2026-04-01', qualifications: [], isTeacher: true });
+    const admission = await StudentAdmission.create({ firstName: 'Secret', fullName: 'Secret Person', applicationNumber: 'P1', sessionId, classId, guardianName: 'Secret Parent', guardianRelation: 'mother', guardianPhone: '+91 9000000009' });
+    const type = await LeaveType.create({ name: 'Secret Leave' });
+    Object.assign(idsOfA, {
+      '/students': student.id, '/parents': parent.id, '/employees': employee.id, '/admissions': admission.id, '/leave/types': type.id,
+      '/parents/links': (await StudentParent.create({ studentId: student.id, parentId: parent.id, relation: 'mother' })).id,
+      '/students/documents': (await StudentDocument.create({ studentId: student.id, name: 'Doc', fileId })).id, '/employees/documents': (await EmployeeDocument.create({ employeeId: employee.id, name: 'Doc', fileId })).id,
+      '/employees/assignments': (await TeacherAssignment.create({ sessionId, sectionId, employeeId: employee.id })).id,
+      '/leave': (await EmployeeLeave.create({ employeeId: employee.id, leaveTypeId: type.id, startsOn: '2026-05-01', endsOn: '2026-05-01', days: 1, reason: 'Rest' })).id,
+    });
+  });
   await runAsSchool(b.id, async () => {
+    // The administrator of B has a staff record, so requests reach the ownership check.
+    await Employee.create({ firstName: 'Own', fullName: 'Own Person', employeeCode: 'E9', phone: '+91 9000000008', joinedOn: '2026-04-01', qualifications: [], userId: adminB.user.id });
     const { session, schoolClass, category } = await setup('B');
     feeStructureOfB = { sessionId: session.id, classId: schoolClass.id, name: 'Fees B', items: [{ categoryId: category.id, amount: '100' }], installments: [{ name: 'One', dueOn: '2026-05-01', amount: '100' }] };
   });
@@ -67,7 +101,7 @@ describe('tenant isolation over HTTP', () => {
     const res = await adminB.get(`${route.path}?pageSize=100`);
     expect(res.status).toBe(200);
     expect(res.text).not.toContain(a.id);
-    expect(res.text).not.toContain('Fees A');
+    expect(res.text).not.toMatch(/Fees A|Secret/);
     for (const id of Object.values(idsOfA)) expect(res.text).not.toContain(id);
   });
   it('ignores a school id sent by the client', async () => {

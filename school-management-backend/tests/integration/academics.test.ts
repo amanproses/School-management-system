@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AcademicSession, ClassSubject } from '../../src/database/models/index.ts';
+import { AcademicSession, AuditLog, ClassSubject } from '../../src/database/models/index.ts';
 import { runAsSchool } from '../../src/shared/context.ts';
 import { makeSchool, signIn, type TestSchool } from '../helpers/factory.ts';
 
@@ -37,6 +37,8 @@ describe('classes', () => {
   it('changes only the fields that were sent', async () => {
     const c = await add('/academics/classes', { name: 'Class 9', code: 'c9', sortOrder: 9, isActive: false });
     expect((await admin.patch(`/academics/classes/${c.id}`, { name: 'Class IX' })).body.data).toMatchObject({ name: 'Class IX', sortOrder: 9, isActive: false });
+    const logs = await runAsSchool(school.id, () => AuditLog.findAll({ where: { action: 'class.update', entityId: c.id } }));
+    expect(logs).toMatchObject([{ before: { name: 'Class 9' }, after: { name: 'Class IX' } }]);
   });
   it('keeps the rows of subjects that stay assigned', async () => {
     const c = await add('/academics/classes', { name: 'Class 3', code: 'c3' });
