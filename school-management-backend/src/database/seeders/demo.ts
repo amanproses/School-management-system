@@ -1,0 +1,39 @@
+import { env, isProduction } from '../../config/env.ts';
+import { logger } from '../../config/logger.ts';
+import { runAsSchool } from '../../shared/context.ts';
+import { hashPassword, passwordSchema } from '../../shared/password.ts';
+import { provisionSchoolRoles } from '../../shared/rbac/provision.ts';
+import { roleTemplates } from '../../shared/rbac/role-templates.ts';
+import { inTransaction } from '../connection.ts';
+import { School, User, UserRole } from '../models/index.ts';
+import { seedBase } from './base.ts';
+
+const schools = [
+  { code: 'GREENFIELD', name: 'Greenfield Demo School', domain: 'greenfield.test', city: 'Pune', state: 'Maharashtra' },
+  { code: 'RIVERSIDE', name: 'Riverside Demo School', domain: 'riverside.test', city: 'Kochi', state: 'Kerala' },
+];
+
+/** Fictional schools with one account for each role, for development only. Repeatable. */
+export async function seedDemo() {
+  if (isProduction) throw new Error('Demo data is not available in production');
+  if (!env.DEMO_PASSWORD) throw new Error('Set DEMO_PASSWORD in .env first');
+  const passwordHash = await hashPassword(passwordSchema.parse(env.DEMO_PASSWORD));
+  await seedBase();
+  for (const { domain, ...details } of schools) {
+    if (await School.findOne({ where: { code: details.code } })) continue;
+    await inTransaction(async () => {
+      const school = await School.create({ ...details, email: `office@${domain}`, phone: '+91 9000000000', board: 'CBSE', onboardingCompletedAt: new Date() });
+      const roles = await provisionSchoolRoles(school.id);
+      await runAsSchool(school.id, async () => {
+        for (const { code, name } of roleTemplates) {
+          const user = await User.create({
+            email: `${code.replaceAll('_', '.')}@${domain}`, name: `Demo ${name.split(' /')[0]!}`, status: 'active', passwordHash,
+            userType: code === 'parent' || code === 'student' ? code : 'staff',
+          });
+          await UserRole.create({ userId: user.id, roleId: roles.get(code)!.id });
+        }
+      });
+    });
+    logger.info(`Created ${details.name}. Sign in as school.admin@${domain}`);
+  }
+}

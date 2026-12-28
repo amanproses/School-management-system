@@ -1,6 +1,7 @@
 import { sequelize } from './connection.ts';
 import { migrator } from './migrator.ts';
 import { seedBase } from './seeders/base.ts';
+import { seedDemo } from './seeders/demo.ts';
 
 const commands: Record<string, () => Promise<unknown>> = {
   migrate: () => migrator.up(),
@@ -11,6 +12,7 @@ const commands: Record<string, () => Promise<unknown>> = {
     pending.forEach((m) => console.log(`pending  ${m.name}`));
   },
   seed: seedBase,
+  'seed-demo': seedDemo,
 };
 
 const run = commands[process.argv[2] ?? ''];

@@ -37,6 +37,7 @@ const schema = z
     RAZORPAY_WEBHOOK_SECRET: optional,
     SUPER_ADMIN_EMAIL: optional,
     SUPER_ADMIN_PASSWORD: optional,
+    DEMO_PASSWORD: optional,
   })
   .superRefine((v, ctx) => {
     if (v.STORAGE_DRIVER === 's3' && (!v.S3_BUCKET || !v.S3_REGION))

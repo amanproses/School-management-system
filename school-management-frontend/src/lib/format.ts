@@ -1,0 +1,13 @@
+/** School dates are plain calendar dates, so they are never shifted by a time zone. */
+export function formatDate(value: string | null | undefined, locale = "en-IN") {
+  if (!value) return "";
+  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
+}
+export function formatDateTime(value: string | null | undefined, locale = "en-IN", timeZone?: string) {
+  if (!value) return "";
+  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(value));
+}
+export const formatMoney = (value: string | number | null | undefined, currency = "INR", locale = "en-IN") =>
+  value === null || value === undefined ? "" : new Intl.NumberFormat(locale, { style: "currency", currency }).format(Number(value));
+export const humanize = (value: string) => value.replaceAll("_", " ").replace(/^./, (m) => m.toUpperCase());
+export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
