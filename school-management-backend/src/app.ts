@@ -1,0 +1,38 @@
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import helmet from 'helmet';
+import { randomUUID } from 'node:crypto';
+import { pinoHttp } from 'pino-http';
+import { env } from './config/env.ts';
+import { logger } from './config/logger.ts';
+import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
+import { auditRoutes } from './modules/audit/audit.routes.ts';
+import { authRoutes } from './modules/auth/auth.routes.ts';
+import { fileRoutes } from './modules/files/files.routes.ts';
+import { gridViewRoutes } from './modules/grid-views/grid-views.routes.ts';
+import { healthRoutes } from './modules/health/health.routes.ts';
+import { roleRoutes } from './modules/roles/roles.routes.ts';
+import { userRoutes } from './modules/users/users.routes.ts';
+import type { ApiRouter } from './shared/http/router.ts';
+
+const modules: ApiRouter[] = [healthRoutes, authRoutes, userRoutes, roleRoutes, auditRoutes, gridViewRoutes, fileRoutes];
+
+export function createApp() {
+  const app = express();
+  app.set('trust proxy', env.TRUST_PROXY);
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.use(pinoHttp({
+    logger,
+    genReqId: () => randomUUID(),
+    // Query strings can hold names and one-time tokens, so only the path is logged.
+    serializers: { req: (r: { id: string; method: string; url: string }) => ({ id: r.id, method: r.method, path: r.url.split('?')[0] }), res: (r: { statusCode: number }) => ({ status: r.statusCode }) },
+    autoLogging: { ignore: (req) => req.url?.includes('/health/') ?? false },
+  }));
+  app.use(cookieParser());
+  app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => void ((req as { rawBody?: Buffer }).rawBody = buf) }));
+  for (const m of modules) app.use(`/api/v1${m.prefix}`, m.router);
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
