@@ -35,7 +35,7 @@ export const sections: Resource<GridRow> = {
 export const subjects: Resource<GridRow> = {
   key: "subjects", title: "Subjects", singular: "Subject", description: "What the school teaches. Assign subjects from the Classes screen.", endpoint: "/academics/subjects", manage, defaultSort: "name:asc",
   columns: [nameColumn, { key: "code", header: "Code", type: "text", width: 110 }, { key: "type", header: "Type", type: "enum", width: 170, options: subjectTypes }, activeColumn],
-  fields: [name, { name: "code", label: "Code", required: true }, { name: "type", label: "Type", kind: "select", options: subjectTypes }, active],
+  fields: [name, { name: "code", label: "Code", required: true }, { name: "type", label: "Type", kind: "select", required: true, options: subjectTypes }, active],
   schema: schema({ name: requiredText("a name"), code: codeText, type: choice("a type"), isActive: z.boolean() }), defaults: { type: "theory", isActive: true }, emptyHint: "Add the subjects you teach.",
 };
 export const departments: Resource<GridRow> = {

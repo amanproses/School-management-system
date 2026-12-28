@@ -115,7 +115,7 @@ describe('timetable', () => {
     expect((await teacher.delete(`/timetable/entries/${saved.id}`)).status).toBe(403);
   });
   it('holds when many people save the same slot at once', async () => {
-    const results = await Promise.all(Array.from({ length: 5 }, () => admin.post('/timetable/entries', lesson({ dayOfWeek: 5 }))));
+    const results = await Promise.all(Array.from({ length: 5 }, () => admin.post('/timetable/entries', lesson({ dayOfWeek: 5, employeeId: null }))));
     expect(results.map((x) => x.status).sort()).toEqual([201, 409, 409, 409, 409]);
   });
   it('shows each person their own week', async () => {

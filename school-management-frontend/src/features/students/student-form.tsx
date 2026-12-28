@@ -28,7 +28,7 @@ const createGroups: FieldGroup[] = [
   { title: "Class", fields: [sessionField, sectionField, { name: "rollNumber", label: "Roll number" }, { name: "admissionNumber", label: "Admission number", hint: "Leave empty to create one" }, { name: "admittedOn", label: "Admission date", kind: "date", hint: "Today if empty" }] },
   ...profileGroups,
   { title: "Parent or guardian", fields: [
-    { name: "guardianMode", label: "Parent record", kind: "select", options: [{ value: "new", label: "Add a new parent" }, { value: "existing", label: "Use an existing parent" }], hint: "Brothers and sisters should share one parent record" }, { name: "relation", label: "Relation", kind: "select", options: relations, required: true },
+    { name: "guardianMode", label: "Parent record", kind: "select", required: true, options: [{ value: "new", label: "Add a new parent" }, { value: "existing", label: "Use an existing parent" }], hint: "Brothers and sisters should share one parent record" }, { name: "relation", label: "Relation", kind: "select", options: relations, required: true },
     { name: "parentId", label: "Parent", lookup: parentLookup, required: true, showIf: (v) => !isNew(v) }, { name: "guardianName", label: "Full name", required: true, showIf: isNew }, { name: "guardianPhone", label: "Phone number", kind: "tel", required: true, showIf: isNew }, { name: "guardianEmail", label: "Email address", kind: "email", showIf: isNew }, { name: "occupation", label: "Occupation", showIf: isNew },
   ] },
 ];

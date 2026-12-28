@@ -10,10 +10,12 @@
 | 4 Design system and data grid | Done |
 | 5 Onboarding | Done. Workflow 1 passes in the browser on desktop and mobile |
 | 6 Core school | Done. Workflows 2 and 3 pass in the browser on desktop and mobile |
-| 7a Attendance, timetable, homework | **Next** (workflow 4). Start with migration 005 and reuse `students/student-scope.ts` |
-| 7b, 7c, 8, 9, 10 | Not started |
+| 7a Attendance, timetable, homework | Done. Workflow 4 passes in the browser on desktop and mobile |
+| 7b Fees and payments | **Next** (workflow 5) |
+| 7c, 8, 9 | Not started |
+| 10 Deployment | Skipped by decision of the owner, 2026-12-28 |
 
-Last full check: 233 backend tests, 24 frontend unit tests, 23 browser tests (1 more is skipped on mobile by design).
+Last full check: 274 backend tests, 24 frontend unit tests, 29 browser tests (1 more is skipped on mobile by design).
 
 ## Run it
 

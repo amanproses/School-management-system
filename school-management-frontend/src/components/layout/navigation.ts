@@ -1,4 +1,4 @@
-import { BookOpen, BookUser, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarOff, ClipboardList, DoorOpen, FileText, GraduationCap, HeartHandshake, IdCard, Inbox, LayoutDashboard, Layers, Presentation, School, Settings, ShieldCheck, Tags, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
+import { BookOpen, BookUser, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarOff, ClipboardCheck, ClipboardList, Clock, DoorOpen, FileText, GraduationCap, HeartHandshake, IdCard, Inbox, LayoutDashboard, Layers, NotebookPen, Presentation, School, Settings, ShieldCheck, Tags, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 
 export interface NavItem { label: string; href: string; icon: LucideIcon; permission?: string | readonly string[] }
 export interface NavGroup { label?: string; items: NavItem[] }
@@ -16,6 +16,14 @@ export const schoolNavigation: NavGroup[] = [
       { label: "Teaching", href: "/app/staff/assignments", icon: Presentation, permission: "teacher.view" },
       { label: "Staff attendance", href: "/app/staff/attendance", icon: CalendarCheck, permission: ["employee_attendance.view", "employee_attendance.mark"] },
       { label: "Leave", href: "/app/leave", icon: CalendarOff, permission: ["leave.apply", "leave.view"] },
+    ],
+  },
+  {
+    label: "Classroom",
+    items: [
+      { label: "Attendance", href: "/app/attendance", icon: ClipboardCheck, permission: ["attendance.view", "attendance.mark"] },
+      { label: "Timetable", href: "/app/timetable", icon: Clock, permission: "timetable.view" },
+      { label: "Homework", href: "/app/homework", icon: NotebookPen, permission: "homework.view" },
     ],
   },
   {

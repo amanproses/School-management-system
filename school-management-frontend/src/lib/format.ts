@@ -11,3 +11,5 @@ export const formatMoney = (value: string | number | null | undefined, currency 
   value === null || value === undefined ? "" : new Intl.NumberFormat(locale, { style: "currency", currency }).format(Number(value));
 export const humanize = (value: string) => value.replaceAll("_", " ").replace(/^./, (m) => m.toUpperCase());
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+/** Today where the user is, as a plain calendar date. */
+export const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };

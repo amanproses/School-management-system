@@ -69,7 +69,7 @@ export const api = {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   },
 };
-export type FileCategory = "logo" | "photo" | "student_document" | "employee_document";
+export type FileCategory = "logo" | "photo" | "student_document" | "employee_document" | "homework" | "submission";
 export interface StoredFile { id: string; name: string }
 export function uploadFile(category: FileCategory, file: File) {
   const form = new FormData();

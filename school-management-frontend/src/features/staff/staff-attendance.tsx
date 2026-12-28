@@ -14,11 +14,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusPicker } from "@/features/records/status-picker";
 import { asOptions } from "@/features/records/people-fields";
 import { api, messageOf } from "@/lib/api";
+import { localToday as now } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 const statuses = ["present", "absent", "late", "half_day", "leave"] as const;
 interface Row { id: string; fullName: string; employeeCode: string; status: string | null; checkIn: string | null; checkOut: string | null; note: string | null }
-const now = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };
 const key = (r: Row) => [r.status, r.checkIn?.slice(0, 5) ?? "", r.checkOut?.slice(0, 5) ?? ""].join("|");
 
 function DaySheet({ date, saved }: { date: string; saved: Row[] }) {
@@ -59,7 +59,7 @@ export function StaffAttendancePage() {
   const id = useId();
   const { can } = useSession();
   const [date, setDate] = useState(now);
-  const day = useQuery({ queryKey: ["staff-day", date], enabled: Boolean(date), queryFn: () => api.get<{ rows: Row[] }>(`/employees/attendance/day?date=${date}`), staleTime: 0 });
+  const day = useQuery({ queryKey: ["staff-day", date], enabled: Boolean(date), queryFn: () => api.get<{ rows: Row[] }>(`/employees/attendance/day?date=${date}`), staleTime: 0, refetchOnReconnect: false });
   return (
     <>
       <PageHeader title="Staff attendance" description="One record for each person and day. Approved leave is filled in for you." />

@@ -1,26 +1,21 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState } from "@/components/feedback/states";
 import type { Option } from "@/components/forms/fields";
+import { Pick } from "@/components/forms/pick";
 import { useOptions } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { sectionLabel } from "@/features/records/people-fields";
 import { api } from "@/lib/api";
 
 interface Row { id: string; fullName: string; admissionNumber: string; rollNumber: string | null }
 type Action = "promote" | "repeat" | "graduate" | "skip";
 const actionOptions: Option[] = [{ value: "promote", label: "Promote" }, { value: "repeat", label: "Repeat the year" }, { value: "graduate", label: "Graduate" }, { value: "skip", label: "Leave for now" }];
-function Pick({ label, value, options, onChange, hideLabel }: { label: string; value: string; options: Option[]; onChange: (v: string) => void; hideLabel?: boolean }) {
-  const id = useId();
-  return <div className="min-w-0 space-y-1.5">{!hideLabel && <Label htmlFor={id} className="text-xs font-medium text-secondary-foreground">{label}</Label>}<Select items={options} value={value || null} onValueChange={(v) => onChange(v ?? "")}><SelectTrigger id={id} aria-label={hideLabel ? label : undefined} className="w-full"><SelectValue placeholder="Select" /></SelectTrigger><SelectContent>{options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent></Select></div>;
-}
 async function everyone(sectionId: string, sessionId: string, labels: { className: string; sectionName: string; sessionName: string }) {
   const filter = JSON.stringify({ op: "and", conditions: [...Object.entries(labels).map(([field, value]) => ({ field, operator: "equals", value })), { field: "status", operator: "in", value: ["active"] }] });
   const rows: (Row & { sectionId: string; sessionId: string })[] = [];

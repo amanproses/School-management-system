@@ -41,7 +41,7 @@ function SubscriptionForm({ school }: { school: SchoolDetail }) {
   return (
     <form className="space-y-4 p-4" noValidate onSubmit={(e) => void handleSubmit((v) => save("subscription", v, "Subscription saved", setError, ["planId", "status", "startsOn", "endsOn"]))(e)}>
       <h3 className="text-sm font-semibold">Subscription</h3>
-      <div className="grid gap-4 sm:grid-cols-2"><SelectField control={control} name="planId" label="Plan" options={plans.data ?? []} /><SelectField control={control} name="status" label="Status" options={statuses} /><TextField control={control} name="startsOn" label="Starts on" type="date" /><TextField control={control} name="endsOn" label="Ends on" type="date" /></div>
+      <div className="grid gap-4 sm:grid-cols-2"><SelectField control={control} name="planId" label="Plan" required options={plans.data ?? []} /><SelectField control={control} name="status" label="Status" required options={statuses} /><TextField control={control} name="startsOn" label="Starts on" type="date" /><TextField control={control} name="endsOn" label="Ends on" type="date" /></div>
       <LoadingButton type="submit" size="sm" loading={formState.isSubmitting}>Save subscription</LoadingButton>
     </form>
   );

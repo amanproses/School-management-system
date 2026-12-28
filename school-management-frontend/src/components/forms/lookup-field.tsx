@@ -36,6 +36,7 @@ export function LookupField<T extends FieldValues>({ control, name, label, hint,
               <CommandInput aria-label={`Search ${label.toLowerCase()}`} placeholder="Type to search" value={text} onValueChange={setText} />
               <CommandList>
                 <CommandEmpty>{error ? messageOf(error) : isFetching ? "Searching" : "No matches"}</CommandEmpty>
+                {!required && field.value && !text && <CommandItem value="none" className="text-muted-foreground" onSelect={() => { field.onChange(""); setChosen(undefined); setOpen(false); }}>Clear selection</CommandItem>}
                 {data?.map((row) => (
                   <CommandItem key={row.id} value={row.id} onSelect={() => { field.onChange(row.id); setChosen(lookup.label(row)); setOpen(false); }}>
                     <span className="min-w-0"><span className="block truncate">{lookup.label(row)}</span>{lookup.detail && <span className="block truncate text-xs text-muted-foreground">{lookup.detail(row)}</span>}</span>

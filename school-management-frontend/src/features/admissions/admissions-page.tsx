@@ -27,7 +27,7 @@ const groups: FieldGroup[] = [
   { title: "Parent or guardian", fields: [{ name: "guardianName", label: "Full name", required: true }, { name: "guardianRelation", label: "Relation", kind: "select", options: relations, required: true }, { name: "guardianPhone", label: "Phone", kind: "tel", required: true }, { name: "guardianEmail", label: "Email", kind: "email" }] },
   { title: "Address and notes", fields: [...addressFields, { name: "notes", label: "Notes", kind: "multiline" }] },
 ];
-const createGroups: FieldGroup[] = [{ title: "Applying for", fields: [...groups[0]!.fields, { name: "status", label: "Record as", kind: "select", options: [{ value: "enquiry", label: "Enquiry" }, { value: "applied", label: "Application" }] }] }, ...groups.slice(1)];
+const createGroups: FieldGroup[] = [{ title: "Applying for", fields: [...groups[0]!.fields, { name: "status", label: "Record as", kind: "select", required: true, options: [{ value: "enquiry", label: "Enquiry" }, { value: "applied", label: "Application" }] }] }, ...groups.slice(1)];
 const createSchema = formSchema(z.object({ ...shape, status: choice("a status") }));
 const editSchema = formSchema(z.object(shape));
 const steps: Record<string, string> = { applied: "Mark as applied", under_review: "Start review", approved: "Approve", rejected: "Reject", withdrawn: "Withdraw" };

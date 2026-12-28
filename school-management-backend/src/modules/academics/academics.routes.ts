@@ -93,7 +93,7 @@ crudRoutes(r, {
 const viewClass = { access: 'school', permission: access.view, params: idParams } as const;
 r.get('/classes/:id/subjects', viewClass, async ({ params }) => {
   found(await SchoolClass.findByPk(params.id), 'Class');
-  return (await ClassSubject.findAll({ where: { classId: params.id } })).map(({ subjectId, isElective }) => ({ subjectId, isElective }));
+  return (await ClassSubject.findAll({ where: { classId: params.id }, include: [{ association: 'subject', attributes: ['name'] }], order: [['subject', 'name', 'ASC']] })).map((x) => ({ subjectId: x.subjectId, isElective: x.isElective, subject: x.get('subject') }));
 });
 r.put('/classes/:id/subjects', { ...viewClass, permission: 'academic.manage', body: z.object({ subjects: z.array(z.object({ subjectId: z.uuid(), isElective: z.boolean().default(false) })).max(60) }) }, ({ params, body }) =>
   inTransaction(async () => {

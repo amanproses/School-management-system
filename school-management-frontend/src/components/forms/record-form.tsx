@@ -23,6 +23,8 @@ export interface FormField {
   source?: Source;
   /** Searches a long list instead of loading a menu */
   lookup?: Lookup;
+  /** Name of the record already chosen in a search field */
+  chosenLabel?: string;
   required?: boolean;
   hint?: string;
   placeholder?: string;
@@ -93,7 +95,7 @@ export function RecordForm({ groups, schema, defaults = {}, record, submitLabel,
     if (f.showIf && !f.showIf(values)) return null;
     const shared = { control, name: f.name, label: f.label, hint: f.hint, required: f.required, className: f.wide || f.kind === "multiline" || f.kind === "checkboxes" ? "sm:col-span-full" : undefined };
     const disabled = Boolean(record && f.createOnly);
-    if (f.lookup) return <LookupField key={f.name} {...shared} lookup={f.lookup} />;
+    if (f.lookup) return <LookupField key={f.name} {...shared} lookup={f.lookup} initialLabel={f.chosenLabel} />;
     if (f.kind === "checkboxes") return <CheckboxGroupField key={f.name} {...shared} options={f.options ?? []} />;
     if (f.source) return <SourceSelect key={f.name} {...shared} source={f.source} disabled={disabled} />;
     if (f.kind === "select") return <SelectField key={f.name} {...shared} options={f.options ?? []} disabled={disabled} />;
@@ -115,7 +117,7 @@ export function RecordForm({ groups, schema, defaults = {}, record, submitLabel,
     <form onSubmit={(e) => void submit(e)} noValidate className="max-w-4xl space-y-4">{children}{body}<div className="flex justify-end gap-2">{buttons}</div></form>
   ) : (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 space-y-6 overflow-y-auto p-4">{children}{body}</div>
+      <div className="flex-1 space-y-6 overflow-y-auto p-4">{body}{children}</div>
       <SheetFooter className="flex-row justify-end border-t">{buttons}</SheetFooter>
     </form>
   );

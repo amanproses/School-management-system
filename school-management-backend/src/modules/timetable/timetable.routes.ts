@@ -1,7 +1,7 @@
 import { Op } from 'sequelize';
 import { z } from 'zod';
 import { inTransaction } from '../../database/connection.ts';
-import { AcademicSession, ClassSubject, Employee, Room, Section, Subject, TimetableEntry, TimetablePeriod } from '../../database/models/index.ts';
+import { AcademicSession, ClassSubject, Employee, Room, Section, Subject, TeacherAssignment, TimetableEntry, TimetablePeriod } from '../../database/models/index.ts';
 import { audit } from '../../shared/audit.ts';
 import type { AuthContext } from '../../shared/auth-context.ts';
 import { crudRoutes } from '../../shared/crud.ts';
@@ -53,8 +53,14 @@ async function week(auth: AuthContext, query: { sectionId: string | null; employ
 }
 r.get('/week', { access: 'school', permission: 'timetable.view', query: z.object({ sectionId: optionalId, employeeId: optionalId, roomId: optionalId, sessionId: optionalId }) }, ({ auth, query }) => week(auth, query));
 
-const entrySchema = z.object({ sessionId: z.uuid('Choose a session'), sectionId: z.uuid('Choose a section'), dayOfWeek: z.number().int().min(1).max(7), periodId: z.uuid('Choose a period'), subjectId: z.uuid('Choose a subject'), employeeId: z.uuid('Choose a teacher'), roomId: optionalId });
-type Entry = z.output<typeof entrySchema>;
+const entrySchema = z.object({ sessionId: z.uuid('Choose a session'), sectionId: z.uuid('Choose a section'), dayOfWeek: z.number().int().min(1).max(7), periodId: z.uuid('Choose a period'), subjectId: z.uuid('Choose a subject'), /** Empty means the teacher assigned to the subject in this section */ employeeId: optionalId, roomId: optionalId });
+type Entry = Omit<z.output<typeof entrySchema>, 'employeeId'> & { employeeId: string };
+async function assignedTeacher(v: { sessionId: string; sectionId: string; subjectId: string; employeeId: string | null }) {
+  if (v.employeeId) return v.employeeId;
+  const row = await TeacherAssignment.findOne({ where: { sessionId: v.sessionId, sectionId: v.sectionId, subjectId: v.subjectId } });
+  if (!row) throw unprocessable('No teacher is assigned to this subject here yet. Choose a teacher.');
+  return row.employeeId;
+}
 async function validate(v: Entry, id?: string) {
   const [session, section, period, subject, teacher, room] = await Promise.all([
     AcademicSession.findByPk(v.sessionId), Section.findByPk(v.sectionId), TimetablePeriod.findByPk(v.periodId), Subject.findByPk(v.subjectId), Employee.findByPk(v.employeeId), v.roomId ? Room.findByPk(v.roomId) : null,
@@ -74,8 +80,9 @@ async function validate(v: Entry, id?: string) {
 const manage = { access: 'school', permission: 'timetable.manage' } as const;
 const fresh = (id: string) => TimetableEntry.findByPk(id, { include });
 r.post('/entries', { ...manage, body: entrySchema, status: 201 }, ({ body }) => inTransaction(async () => {
-  await validate(body);
-  const row = await TimetableEntry.create(body);
+  const values = { ...body, employeeId: await assignedTeacher(body) };
+  await validate(values);
+  const row = await TimetableEntry.create(values);
   await audit({ action: 'timetable.create', entityType: 'timetable_entry', entityId: row.id, after: row.get({ plain: true }) });
   return fresh(row.id);
 }));
@@ -83,8 +90,10 @@ r.patch('/entries/:id', { ...manage, params: idParams, body: entrySchema.omit({ 
   const row = found(await TimetableEntry.findByPk(params.id, { lock: true }), 'Lesson');
   const before = row.get({ plain: true });
   const sent = Object.fromEntries(Object.entries(body).filter(([k]) => k in (req.body as object))) as Partial<Entry>;
-  await validate({ ...before, ...sent }, row.id);
-  await row.update(sent);
+  const next = { ...before, ...sent };
+  next.employeeId = await assignedTeacher(next);
+  await validate(next, row.id);
+  await row.update({ ...sent, employeeId: next.employeeId });
   await audit({ action: 'timetable.update', entityType: 'timetable_entry', entityId: row.id, before, after: row.get({ plain: true }) });
   return fresh(row.id);
 }));

@@ -73,7 +73,7 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
           <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Fees</h3><span className="text-sm tabular-nums">{money(fees)}</span></div>
           {items.fields.map((f, i) => (
             <div key={f.id} className="flex items-start gap-2">
-              <SelectField control={control} name={`items.${i}.categoryId`} label="Category" className="flex-1" options={categories.data ?? []} placeholder={categories.data?.length === 0 ? "Add a category first" : "Select"} />
+              <SelectField control={control} name={`items.${i}.categoryId`} label="Category" required className="flex-1" options={categories.data ?? []} placeholder={categories.data?.length === 0 ? "Add a category first" : "Select"} />
               <TextField control={control} name={`items.${i}.amount`} label="Amount" className="w-32" inputMode="decimal" />
               <Button type="button" variant="ghost" size="icon" className="mt-5.5" aria-label={`Remove fee ${i + 1}`} disabled={items.fields.length === 1} onClick={() => items.remove(i)}><Trash2 /></Button>
             </div>

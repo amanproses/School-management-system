@@ -48,7 +48,7 @@ export function SelectField<T extends FieldValues>({ control, name, label, hint,
       <FieldShell {...{ id, label, hint, required, className }} error={fieldState.error?.message}>
         <Select items={options} value={field.value || null} onValueChange={field.onChange} disabled={disabled}>
           <SelectTrigger id={id} ref={field.ref} onBlur={field.onBlur} aria-invalid={fieldState.invalid || undefined} className="w-full"><SelectValue placeholder={placeholder} /></SelectTrigger>
-          <SelectContent>{options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+          <SelectContent>{!required && field.value && <SelectItem value={null} className="text-muted-foreground">None</SelectItem>}{options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
         </Select>
       </FieldShell>
     )} />
