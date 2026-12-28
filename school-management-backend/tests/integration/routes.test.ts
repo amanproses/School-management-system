@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AcademicSession, Department, Designation, Employee, EmployeeDocument, EmployeeLeave, FeeCategory, FeeStructure, LeaveType, Parent, Room, SchoolClass, Section, StoredFile, Student, StudentAdmission, StudentDocument, StudentParent, Subject, TeacherAssignment, User } from '../../src/database/models/index.ts';
+import { AcademicSession, Department, Designation, Employee, EmployeeDocument, EmployeeLeave, FeeCategory, FeeStructure, LeaveType, Parent, Room, SchoolClass, Section, StoredFile, Student, StudentAdmission, StudentDocument, StudentParent, Subject, StudentAttendance, StudentEnrollment, TeacherAssignment, TimetableEntry, TimetablePeriod, Homework, HomeworkSubmission, User } from '../../src/database/models/index.ts';
 import { runAsSchool } from '../../src/shared/context.ts';
 import { routeRegistry, type RouteInfo } from '../../src/shared/http/router.ts';
 import { roleTemplates } from '../../src/shared/rbac/role-templates.ts';
@@ -9,6 +9,8 @@ type Session = Awaited<ReturnType<typeof signIn>>;
 let a: TestSchool;
 let b: TestSchool;
 let adminB: Session;
+let studentB: Session;
+const adminPermissions: readonly string[] = roleTemplates.find((t) => t.code === 'school_admin')!.permissions;
 /** One record of school A for each route prefix that takes an id. A new module must add itself here. */
 const idsOfA: Record<string, string> = {};
 /** Valid bodies, so a request reaches the ownership check instead of stopping at validation. */
@@ -36,6 +38,9 @@ Object.assign(bodies, {
   'post /employees/:id/account': () => ({ email: 'taken-over@example.test', roleIds: [b.roles.get('staff')!.id] }),
   'post /employees/:id/documents': () => ({ name: 'Doc', fileId: someId }),
   'patch /employees/assignments/:id': () => ({ employeeId: someId }),
+  'post /attendance/:id/corrections': () => ({ status: 'late', reason: 'Wrong entry' }),
+  'put /homework/:id/submission': () => ({ answer: 'Mine' }),
+  'post /homework/submissions/:id/review': () => ({ status: 'returned', feedback: 'Again' }),
   'post /leave/:id/review': () => ({ status: 'approved' }),
 });
 const key = (r: RouteInfo) => `${r.method} ${r.path}`;
@@ -45,6 +50,7 @@ const schoolRoutes = () => routeRegistry.filter((r) => r.access === 'school' || 
 beforeAll(async () => {
   [a, b] = [await makeSchool('A'), await makeSchool('B')];
   adminB = await signIn(b, ['school_admin']);
+  studentB = await signIn(b, ['student'], 'student');
   const user = await makeUser(a, ['teacher']);
   idsOfA['/users'] = user.id;
   idsOfA['/roles'] = a.roles.get('teacher')!.id;
@@ -80,6 +86,17 @@ beforeAll(async () => {
       '/leave': (await EmployeeLeave.create({ employeeId: employee.id, leaveTypeId: type.id, startsOn: '2026-05-01', endsOn: '2026-05-01', days: 1, reason: 'Rest' })).id,
     });
   });
+  await runAsSchool(a.id, async () => {
+    const [sessionId, classId, sectionId, subjectId, studentId] = ['/academics/sessions', '/academics/classes', '/academics/sections', '/academics/subjects', '/students'].map((k) => idsOfA[k]!) as [string, string, string, string, string];
+    await StudentEnrollment.create({ studentId, sessionId, classId, sectionId, enrolledOn: '2026-04-01' });
+    const period = await TimetablePeriod.create({ name: 'Secret Period', startsAt: '08:00:00', endsAt: '08:45:00' });
+    const homework = await Homework.create({ sessionId, sectionId, subjectId, createdBy: user.id, title: 'Secret Work', assignedOn: '2026-04-02', dueOn: '2026-04-09' });
+    Object.assign(idsOfA, {
+      '/attendance': (await StudentAttendance.create({ studentId, sessionId, sectionId, date: '2026-04-02', status: 'present' })).id, '/attendance/students': studentId,
+      '/timetable/periods': period.id, '/timetable/entries': (await TimetableEntry.create({ sessionId, sectionId, dayOfWeek: 1, periodId: period.id, subjectId, employeeId: idsOfA['/employees']! })).id,
+      '/homework': homework.id, '/homework/submissions': (await HomeworkSubmission.create({ homeworkId: homework.id, studentId, answer: 'Secret', submittedAt: new Date() })).id,
+    });
+  });
   await runAsSchool(b.id, async () => {
     // The administrator of B has a staff record, so requests reach the ownership check.
     await Employee.create({ firstName: 'Own', fullName: 'Own Person', employeeCode: 'E9', phone: '+91 9000000008', joinedOn: '2026-04-01', qualifications: [], userId: adminB.user.id });
@@ -93,7 +110,9 @@ describe('tenant isolation over HTTP', () => {
   it.each(withId.map((r) => [key(r), r] as const))('%s returns 404 for another school', async (_name, route) => {
     const id = idsOfA[prefixOf(route.path)];
     expect(id, `Add a school A record for ${prefixOf(route.path)}`).toBeDefined();
-    const res = await adminB.request(route.method, route.path.replace(/:\w+/, id!)).send(bodies[key(route)]?.() ?? {});
+    // Actions only a parent or student may take are tried by a student of B.
+    const who = route.permission.some((p) => adminPermissions.includes(p)) || !route.permission.length ? adminB : studentB;
+    const res = await who.request(route.method, route.path.replace(/:\w+/, id!)).send(bodies[key(route)]?.() ?? {});
     expect([res.status, res.body.error?.code]).toEqual([404, 'NOT_FOUND']);
   });
   const lists = schoolRoutes().filter((r) => r.method === 'get' && !r.path.includes('/:') && !r.path.endsWith('/export'));

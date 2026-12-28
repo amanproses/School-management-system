@@ -81,6 +81,19 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | POST | `/admissions/:id/enrol` | `admission.approve` |
 | POST | `/admissions/:id/documents` | `admission.create` or `admission.update` |
 
+### attendance
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/attendance` | `attendance.view` |
+| GET | `/attendance/export` | `attendance.view` |
+| GET | `/attendance/sections` | `attendance.view` |
+| GET | `/attendance/day` | `attendance.mark` |
+| PUT | `/attendance/day` | `attendance.mark` |
+| GET | `/attendance/students/:id` | `attendance.view` |
+| GET | `/attendance/:id/corrections` | `attendance.view` |
+| POST | `/attendance/:id/corrections` | `attendance.correct` |
+
 ### audit-logs
 
 | Method | Path | Access |
@@ -168,6 +181,20 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 |---|---|---|
 | GET | `/health/live` | public |
 | GET | `/health/ready` | public |
+
+### homework
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/homework` | `homework.view` |
+| GET | `/homework/export` | `homework.view` |
+| GET | `/homework/targets` | `homework.create` |
+| POST | `/homework` | `homework.create` |
+| POST | `/homework/submissions/:id/review` | `homework.grade` |
+| GET | `/homework/:id` | `homework.view` |
+| PATCH | `/homework/:id` | `homework.create` |
+| DELETE | `/homework/:id` | `homework.create` |
+| PUT | `/homework/:id/submission` | `homework.submit` |
 
 ### leave
 
@@ -279,6 +306,22 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | POST | `/students/:id/documents` | `student.documents` |
 | POST | `/students/:id/account` | `student.update` |
 | GET | `/students/:id/activity` | `audit.view` |
+
+### timetable
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/timetable/periods` | `timetable.view` |
+| GET | `/timetable/periods/export` | `timetable.view` |
+| GET | `/timetable/periods/:id` | `timetable.view` |
+| POST | `/timetable/periods` | `timetable.manage` |
+| PATCH | `/timetable/periods/:id` | `timetable.manage` |
+| DELETE | `/timetable/periods/:id` | `timetable.manage` |
+| GET | `/timetable/mine` | `timetable.view` |
+| GET | `/timetable/week` | `timetable.view` |
+| POST | `/timetable/entries` | `timetable.manage` |
+| PATCH | `/timetable/entries/:id` | `timetable.manage` |
+| DELETE | `/timetable/entries/:id` | `timetable.manage` |
 
 ### users
 

@@ -1,7 +1,7 @@
 import { Op } from 'sequelize';
 import { z } from 'zod';
 import { inTransaction } from '../../database/connection.ts';
-import { AcademicSession, ClassSubject, Department, Designation, Employee, EmployeeAttendance, EmployeeDocument, EmployeeLeave, Section, StoredFile, TeacherAssignment, User } from '../../database/models/index.ts';
+import { AcademicSession, ClassSubject, Department, Designation, Employee, EmployeeAttendance, EmployeeDocument, EmployeeLeave, Section, StoredFile, TeacherAssignment, TimetableEntry, User } from '../../database/models/index.ts';
 import { loadPermissions } from '../../middleware/authenticate.ts';
 import { audit } from '../../shared/audit.ts';
 import type { AuthContext } from '../../shared/auth-context.ts';
@@ -108,6 +108,8 @@ export const markLeft = (auth: AuthContext, id: string, leftOn: string) =>
     const current = await AcademicSession.findOne({ where: { isCurrent: true } });
     const open = current ? await TeacherAssignment.count({ where: { employeeId: id, sessionId: current.id } }) : 0;
     if (open) throw unprocessable(`Give the ${open} current teaching assignment${open > 1 ? 's' : ''} to someone else first`);
+    const lessons = current ? await TimetableEntry.count({ where: { employeeId: id, sessionId: current.id } }) : 0;
+    if (lessons) throw unprocessable(`Give the ${lessons} lesson${lessons > 1 ? 's' : ''} in the timetable to someone else first`);
     if (row.userId) {
       if (row.userId === auth.userId) throw unprocessable('Someone else must record that you have left');
       // Staff managers may close ordinary accounts, but not the account of someone who manages users.

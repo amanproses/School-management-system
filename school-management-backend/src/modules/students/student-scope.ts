@@ -33,3 +33,14 @@ export async function findStudent(auth: AuthContext, id: string, lock = false) {
   const scope = await studentScope(auth);
   return found(await Student.findOne({ where: { [Op.and]: [{ id }, ...(scope ? [scope] : [])] } as WhereOptions, ...(lock ? { lock: true } : {}) }), 'Student');
 }
+
+/** Current class placements of a student's own record or a parent's children. */
+export async function portalPlacements(auth: AuthContext) {
+  const [session, scope] = await Promise.all([currentSession(), studentScope(auth)]);
+  if (!session || !scope) return [];
+  const students = await Student.findAll({ attributes: ['id', 'fullName'], where: scope });
+  const names = new Map(students.map((s) => [s.id, s.fullName]));
+  const enrollments = await StudentEnrollment.findAll({ where: { sessionId: session.id, studentId: [...names.keys()], status: 'active' } });
+  return enrollments.map((e) => ({ studentId: e.studentId, studentName: names.get(e.studentId)!, sectionId: e.sectionId, enrolledOn: e.enrolledOn }));
+}
+export const isPortal = (auth: AuthContext) => auth.userType === 'student' || auth.userType === 'parent';
