@@ -43,6 +43,8 @@ function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?:
   const session = useSession();
   const pathname = usePathname();
   const groups = visibleNavigation(session.user.userType === "platform" ? platformNavigation : schoolNavigation, session.can);
+  // Some screens sit below another one, such as /app/staff/leave. Only the closest match is highlighted.
+  const current = groups.flatMap((g) => g.items.map((i) => i.href)).filter((h) => pathname === h || (h !== "/app" && pathname.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];
   return (
     <nav aria-label="Main" className="flex-1 space-y-4 overflow-y-auto p-2">
       {groups.map((group, i) => (
@@ -50,7 +52,7 @@ function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?:
           {group.label && (collapsed ? <div className="mx-2 mb-2 border-t" /> : <p className="px-2 pb-1 text-xs text-muted-foreground">{group.label}</p>)}
           <ul className="space-y-0.5">
             {group.items.map((item) => {
-              const active = item.href === "/app" ? pathname === "/app" : pathname.startsWith(item.href);
+              const active = item.href === current;
               const link = (
                 <Link href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined} aria-label={collapsed ? item.label : undefined}
                   className={cn("flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring", active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground")}>

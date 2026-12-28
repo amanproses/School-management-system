@@ -19,3 +19,7 @@ export const toPaise = (amount: string) => {
   return m ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0")) : 0;
 };
 export const fromPaise = (paise: number) => (paise / 100).toFixed(2);
+export const optionalPhone = z.union([z.literal("").transform(() => null), z.null(), phoneText]);
+export const optionalEmail = z.union([z.literal("").transform(() => null), z.null(), emailText]);
+export const optionalDate = z.union([z.literal("").transform(() => null), z.null(), requiredDate]);
+export const optionalChoice = z.union([z.literal("").transform(() => null), z.null(), z.string()]);

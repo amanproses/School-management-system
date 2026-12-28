@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { GridRow } from "@/components/data-grid/types";
 import { StatusBadge } from "@/components/feedback/states";
 import { choice, codeText, optionalInt, optionalText, requiredDate, requiredInt, requiredText } from "@/features/resources/schemas";
-import type { FormField, Resource } from "@/features/resources/resource-page";
+import type { FormField } from "@/components/forms/record-form";
+import type { Resource } from "@/features/resources/resource-page";
 
 const active: FormField = { name: "isActive", label: "Active", kind: "switch", hint: "Inactive records are kept but not offered for new work." };
 const name: FormField = { name: "name", label: "Name", required: true };

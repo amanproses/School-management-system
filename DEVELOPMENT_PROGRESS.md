@@ -9,10 +9,11 @@
 | 3 Database and auth | Done |
 | 4 Design system and data grid | Done |
 | 5 Onboarding | Done. Workflow 1 passes in the browser on desktop and mobile |
-| 6 Core school | **Next**: employees, leave, admissions, students, parents, promotion, documents (workflows 2 and 3) |
-| 7a, 7b, 7c, 8, 9, 10 | Not started |
+| 6 Core school | Done. Workflows 2 and 3 pass in the browser on desktop and mobile |
+| 7a Attendance, timetable, homework | **Next** (workflow 4). Start with migration 005 and reuse `students/student-scope.ts` |
+| 7b, 7c, 8, 9, 10 | Not started |
 
-Last full check: 158 backend tests, 24 frontend unit tests, 17 browser tests (1 more is skipped on mobile by design).
+Last full check: 233 backend tests, 24 frontend unit tests, 23 browser tests (1 more is skipped on mobile by design).
 
 ## Run it
 
@@ -39,13 +40,16 @@ Demo accounts: `<role>@greenfield.test` and `<role>@riverside.test`, for example
 - Transactions propagate by themselves. Use `inTransaction()`, not `sequelize.transaction()`.
 - The connection uses READ COMMITTED so that reads after a row lock see committed data.
 - `MAIL_DRIVER=log` writes mail to `school-management-backend/storage/mail`. The onboarding browser test reads its activation link there.
+- Forms: use `RecordForm` or `FormSheet` with field definitions, `LookupField` for long lists, and `features/records/panels.tsx` for facts, photos, documents and portal accounts.
+- `StatusPicker` and the day sheet in `features/staff/staff-attendance.tsx` are the pattern for student attendance.
+- The demo seeder adds classes, staff and students once to each demo school that has no session yet.
 - Use `embedded` for a data grid that shares a page with another, or they share URL state.
 - `API_ORIGIN` is fixed when the frontend is built.
 - Next keeps the previous page hidden in the DOM. Browser tests should use `getByRole`, which ignores hidden elements.
 
 ## Known limits
 
-- Plan limits (students, staff) and subscription end dates are stored but not enforced yet.
+- Plan limits for students and staff are enforced. Subscription end dates are not yet.
 - Browser tests leave their schools, roles and users in the development database.
 - PDF exports use DejaVu Sans, which has no Devanagari glyphs.
 - Not run yet: compiled backend (`npm start`), S3 storage, SMTP delivery, `db:rollback`.

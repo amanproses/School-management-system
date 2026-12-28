@@ -12,7 +12,7 @@ import { ErrorState, StatusBadge } from "@/components/feedback/states";
 import { SelectField, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useOptions } from "@/features/resources/resource-page";
+import { useOptions } from "@/components/forms/record-form";
 import { choice, requiredDate } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";

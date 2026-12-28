@@ -12,7 +12,7 @@ import { showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { emailText, optionalText, phoneText, requiredText } from "@/features/resources/schemas";
-import { api, fileUrl, messageOf } from "@/lib/api";
+import { api, fileUrl, messageOf, uploadFile } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 const schema = z.object({ name: requiredText("the school name", 200), email: emailText, phone: phoneText, addressLine: requiredText("the address", 255), city: requiredText("the city"), state: requiredText("the state"), postalCode: optionalText(20), board: optionalText(60), website: z.union([z.literal("").transform(() => null), z.url({ protocol: /^https?$/, error: "Enter a full address such as https://school.example" })]) });
@@ -46,9 +46,7 @@ function LogoEditor({ logoFileId }: { logoFileId: string | null }) {
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<unknown>) => { setBusy(true); try { await work(); await refresh(); } catch (e) { toast.error(messageOf(e)); } finally { setBusy(false); } };
   const upload = (file: File) => run(async () => {
-    const form = new FormData();
-    form.append("file", file);
-    const { id } = await api.post<{ id: string }>("/files?category=logo", form);
+    const { id } = await uploadFile("logo", file);
     await api.patch("/school/profile", { logoFileId: id });
     toast.success("Logo updated");
   });

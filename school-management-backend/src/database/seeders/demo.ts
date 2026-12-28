@@ -6,6 +6,7 @@ import { provisionSchoolRoles } from '../../shared/rbac/provision.ts';
 import { roleTemplates } from '../../shared/rbac/role-templates.ts';
 import { inTransaction } from '../connection.ts';
 import { School, User, UserRole } from '../models/index.ts';
+import { seedDemoPeople } from './demo-people.ts';
 import { seedBase } from './base.ts';
 
 const schools = [
@@ -20,8 +21,15 @@ export async function seedDemo() {
   const passwordHash = await hashPassword(passwordSchema.parse(env.DEMO_PASSWORD));
   await seedBase();
   for (const { domain, ...details } of schools) {
-    if (await School.findOne({ where: { code: details.code } })) continue;
-    await inTransaction(async () => {
+    const people = async (schoolId: string) => {
+      if (await inTransaction(() => runAsSchool(schoolId, () => seedDemoPeople(domain)))) logger.info(`Added classes, staff and students to ${details.name}`);
+    };
+    const existing = await School.findOne({ where: { code: details.code } });
+    if (existing) {
+      await people(existing.id);
+      continue;
+    }
+    const created = await inTransaction(async () => {
       const school = await School.create({ ...details, email: `office@${domain}`, phone: '+91 9000000000', board: 'CBSE', onboardingCompletedAt: new Date() });
       const roles = await provisionSchoolRoles(school.id);
       await runAsSchool(school.id, async () => {
@@ -33,7 +41,9 @@ export async function seedDemo() {
           await UserRole.create({ userId: user.id, roleId: roles.get(code)!.id });
         }
       });
+      return school;
     });
+    await people(created.id);
     logger.info(`Created ${details.name}. Sign in as school.admin@${domain}`);
   }
 }

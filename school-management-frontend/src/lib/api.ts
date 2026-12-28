@@ -69,5 +69,12 @@ export const api = {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   },
 };
+export type FileCategory = "logo" | "photo" | "student_document" | "employee_document";
+export interface StoredFile { id: string; name: string }
+export function uploadFile(category: FileCategory, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return api.post<StoredFile>(`/files?category=${category}`, form);
+}
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong. Please try again.");
 export const fileUrl = (id: string) => `${BASE}/files/${id}`;

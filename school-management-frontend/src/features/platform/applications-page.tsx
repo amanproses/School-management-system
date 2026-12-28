@@ -13,7 +13,7 @@ import { SelectField, showFormError, TextField } from "@/components/forms/fields
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useOptions } from "@/features/resources/resource-page";
+import { useOptions } from "@/components/forms/record-form";
 import { choice, codeText } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";

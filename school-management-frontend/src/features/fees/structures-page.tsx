@@ -15,7 +15,7 @@ import { SelectField, showFormError, SwitchField, TextField } from "@/components
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useOptions } from "@/features/resources/resource-page";
+import { useOptions } from "@/components/forms/record-form";
 import { amountText, choice, fromPaise, requiredDate, requiredText, toPaise } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";

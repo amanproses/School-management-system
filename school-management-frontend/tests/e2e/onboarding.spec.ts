@@ -1,22 +1,6 @@
 import type { Page } from "@playwright/test";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { expect, expectNoOverflow, PASSWORD, signIn, test } from "./helpers";
+import { activate, choose, expect, expectNoOverflow, signIn, signInAs, test } from "./helpers";
 
-const mailDir = "../school-management-backend/storage/mail";
-/** With MAIL_DRIVER=log the API writes each email to disk. */
-function linkSentTo(email: string) {
-  const files = readdirSync(mailDir).map((f) => join(mailDir, f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  for (const file of files) {
-    const text = readFileSync(file, "utf8");
-    if (text.startsWith(`To: ${email}\n`)) { const link = /https?:\/\/\S+token=\S+/.exec(text); if (link) return new URL(link[0]); }
-  }
-  throw new Error(`No link was sent to ${email}`);
-}
-async function choose(page: Page, label: string, option: string | RegExp) {
-  await page.getByRole("combobox", { name: label }).click();
-  await page.getByRole("option", { name: option }).click();
-}
 /** Opens a sheet, fills it and waits for it to close, which only happens after the server accepted it. */
 async function add(page: Page, singular: string, fill: () => Promise<void>) {
   await page.getByRole("button", { name: `Add ${singular}`, exact: true }).click();
@@ -60,16 +44,8 @@ test("a new school registers, is approved, activates its account and finishes se
   await expect(page.getByText(/The administrator was invited/)).toBeVisible();
   await page.context().clearCookies();
 
-  const link = linkSentTo(email);
-  await page.goto(link.pathname + link.search + link.hash);
-  await page.getByLabel("New password").fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Activate account" }).click();
-  await expect(page.getByRole("button", { name: "Activate account" })).toHaveCount(0);
-  await page.goto("/login");
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await activate(page, email);
+  await signInAs(page, email);
   await page.getByRole("link", { name: /Continue setup/ }).click();
 
   const heading = (name: string) => expect(page.getByRole("heading", { name, exact: true, level: 2 })).toBeVisible();

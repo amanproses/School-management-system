@@ -1,4 +1,4 @@
-import { BookOpen, Briefcase, Building2, CalendarDays, ClipboardList, DoorOpen, FileText, IdCard, Inbox, LayoutDashboard, Layers, School, Settings, ShieldCheck, Tags, Users, Wallet, type LucideIcon } from "lucide-react";
+import { BookOpen, BookUser, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarOff, ClipboardList, DoorOpen, FileText, GraduationCap, HeartHandshake, IdCard, Inbox, LayoutDashboard, Layers, Presentation, School, Settings, ShieldCheck, Tags, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 
 export interface NavItem { label: string; href: string; icon: LucideIcon; permission?: string | readonly string[] }
 export interface NavGroup { label?: string; items: NavItem[] }
@@ -6,6 +6,18 @@ export interface NavGroup { label?: string; items: NavItem[] }
 /** Only screens that exist are listed. Each module adds its entry when it lands. */
 export const schoolNavigation: NavGroup[] = [
   { items: [{ label: "Dashboard", href: "/app", icon: LayoutDashboard }] },
+  {
+    label: "People",
+    items: [
+      { label: "Students", href: "/app/students", icon: GraduationCap, permission: "student.view" },
+      { label: "Admissions", href: "/app/admissions", icon: UserPlus, permission: "admission.view" },
+      { label: "Parents", href: "/app/parents", icon: HeartHandshake, permission: ["parent.view", "parent.manage"] },
+      { label: "Staff", href: "/app/staff", icon: BookUser, permission: ["employee.view", "teacher.view"] },
+      { label: "Teaching", href: "/app/staff/assignments", icon: Presentation, permission: "teacher.view" },
+      { label: "Staff attendance", href: "/app/staff/attendance", icon: CalendarCheck, permission: ["employee_attendance.view", "employee_attendance.mark"] },
+      { label: "Leave", href: "/app/leave", icon: CalendarOff, permission: ["leave.apply", "leave.view"] },
+    ],
+  },
   {
     label: "Academics",
     items: [
