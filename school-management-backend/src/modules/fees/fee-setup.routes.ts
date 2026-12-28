@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { inTransaction } from '../../database/connection.ts';
-import { AcademicSession, FeeCategory, FeeInstallment, FeeStructure, FeeStructureItem, SchoolClass } from '../../database/models/index.ts';
+import { AcademicSession, FeeCategory, FeeInstallment, FeeInvoice, FeeStructure, FeeStructureItem, SchoolClass } from '../../database/models/index.ts';
 import { audit } from '../../shared/audit.ts';
 import { crudRoutes } from '../../shared/crud.ts';
 import { conflict, found, notFound, unprocessable } from '../../shared/errors.ts';
@@ -41,6 +41,13 @@ async function save(input: StructureInput, id?: string) {
     const current = id ? found(await FeeStructure.findByPk(id, { lock: true }), 'Fee structure') : null;
     const twin = await FeeStructure.findOne({ where: { sessionId: input.sessionId, classId: input.classId, name: input.name } });
     if (twin && twin.id !== id) throw conflict('This class already has a fee structure with this name');
+    // Invoices copy the amounts and installment names, so those are fixed once invoices exist.
+    if (current && (await FeeInvoice.count({ where: { structureId: current.id } }))) {
+      const [oldItems, oldInstallments] = await Promise.all([FeeStructureItem.findAll({ where: { structureId: current.id } }), FeeInstallment.findAll({ where: { structureId: current.id } })]);
+      const same = (a: string[], b: string[]) => a.sort().join() === b.sort().join();
+      if (current.sessionId !== input.sessionId || current.classId !== input.classId || !same(oldItems.map((i) => `${i.categoryId}:${i.amount}`), input.items.map((i) => `${i.categoryId}:${i.amount}`)) || !same(oldInstallments.map((i) => `${i.name}:${i.dueOn}:${i.amount}`), input.installments.map((i) => `${i.name}:${i.dueOn}:${i.amount}`)))
+        throw unprocessable('Invoices were already created from this structure, so its amounts are fixed. Add another structure instead.');
+    }
     const before = current?.get({ plain: true });
     const row = current ? await current.update(values) : await FeeStructure.create(values);
     if (current) {

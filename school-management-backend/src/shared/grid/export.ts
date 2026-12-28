@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { finished } from 'node:stream/promises';
 import type { Response } from 'express';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
@@ -16,6 +17,12 @@ export const pdfFonts = {
   regular: require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'),
   bold: require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf'),
 };
+/** Waits until the file is sent. Otherwise the router would think nothing was answered and add its own reply. */
+export async function endPdf(doc: PDFKit.PDFDocument, res: Response) {
+  const sent = finished(res);
+  doc.end();
+  await sent;
+}
 const MAX_ROWS = { csv: 50_000, xlsx: 50_000, pdf: 2_000 };
 const exportQuery = gridQuerySchema.extend({
   format: z.enum(['csv', 'xlsx', 'pdf']),
@@ -96,7 +103,7 @@ async function exportGrid(def: GridDefinition, query: z.output<typeof exportQuer
   doc.font(pdfFonts.regular).fontSize(8).fillColor('#64748B').text(`${meta.total} rows, generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`).moveDown();
   header();
   for await (const rows of batches(def, query, auth, scope)) for (const r of rows) line(columns.map((c) => display(c.field, r[c.key])), pdfFonts.regular);
-  doc.end();
+  await endPdf(doc, res);
 }
 
 interface GridRouteOptions {

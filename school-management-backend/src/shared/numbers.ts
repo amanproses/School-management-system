@@ -21,3 +21,14 @@ export async function nextNumber(name: string, prefix: string, taken: (candidate
     if (!(await taken(candidate))) return candidate;
   }
 }
+
+/** Reserves many numbers in one step, for bulk work. */
+export const nextNumbers = (name: string, prefix: string, count: number) =>
+  inTransaction(async () => {
+    await sequelize.query(
+      'INSERT INTO sequences (id, school_id, name, value, created_at, updated_at) VALUES (:id, :schoolId, :name, :count, UTC_TIMESTAMP(), UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE value = value + :count, updated_at = UTC_TIMESTAMP()',
+      { type: QueryTypes.INSERT, replacements: { id: uuid(), schoolId: requireSchoolId('numbers'), name, count } },
+    );
+    const [row] = await tenantQuery<{ value: number }>('SELECT value FROM sequences WHERE school_id = :schoolId AND name = :name', { name });
+    return Array.from({ length: count }, (_, i) => `${prefix}${String(row!.value - count + 1 + i).padStart(5, '0')}`);
+  });

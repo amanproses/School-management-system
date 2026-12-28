@@ -159,6 +159,39 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | PUT | `/fee-setup/structures/:id` | `fee.create` |
 | DELETE | `/fee-setup/structures/:id` | `fee.create` |
 
+### fees
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/fees/invoices` | `fee.view` |
+| GET | `/fees/invoices/export` | `fee.view` |
+| POST | `/fees/invoices` | `fee.create` |
+| POST | `/fees/invoices/generate` | `fee.create` |
+| GET | `/fees/invoices/:id` | `fee.view` |
+| POST | `/fees/invoices/:id/discount` | `fee.discount` |
+| POST | `/fees/invoices/:id/waive` | `fee.waive` |
+| POST | `/fees/invoices/:id/cancel` | `fee.waive` |
+| GET | `/fees/discounts` | `fee.discount` |
+| GET | `/fees/discounts/export` | `fee.discount` |
+| GET | `/fees/discounts/:id` | `fee.discount` |
+| POST | `/fees/discounts` | `fee.discount` |
+| PATCH | `/fees/discounts/:id` | `fee.discount` |
+| DELETE | `/fees/discounts/:id` | `fee.discount` |
+| GET | `/fees/payments` | `fee.view` |
+| GET | `/fees/payments/export` | `fee.view` |
+| POST | `/fees/payments` | `fee.collect` |
+| GET | `/fees/payments/:id` | `fee.view` |
+| GET | `/fees/payments/:id/receipt` | `fee.view` |
+| POST | `/fees/payments/:id/refund` | `fee.refund` |
+| POST | `/fees/refunds/:id/check` | `fee.refund` |
+| GET | `/fees/refunds` | `fee.refund` |
+| GET | `/fees/refunds/export` | `fee.refund` |
+| GET | `/fees/students/:id` | `fee.view` |
+| GET | `/fees/summary` | `fee.collect` or `reports.financial` |
+| POST | `/fees/checkout` | `fee.pay` |
+| POST | `/fees/checkout/verify` | `fee.pay` |
+| POST | `/fees/webhooks/razorpay` | public |
+
 ### files
 
 | Method | Path | Access |

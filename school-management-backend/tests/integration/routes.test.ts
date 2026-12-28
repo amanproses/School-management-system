@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AcademicSession, Department, Designation, Employee, EmployeeDocument, EmployeeLeave, FeeCategory, FeeStructure, LeaveType, Parent, Room, SchoolClass, Section, StoredFile, Student, StudentAdmission, StudentDocument, StudentParent, Subject, StudentAttendance, StudentEnrollment, TeacherAssignment, TimetableEntry, TimetablePeriod, Homework, HomeworkSubmission, User } from '../../src/database/models/index.ts';
+import { AcademicSession, Department, Designation, Employee, EmployeeDocument, EmployeeLeave, FeeCategory, FeeDiscount, FeeInvoice, FeeStructure, Payment, Refund, LeaveType, Parent, Room, SchoolClass, Section, StoredFile, Student, StudentAdmission, StudentDocument, StudentParent, Subject, StudentAttendance, StudentEnrollment, TeacherAssignment, TimetableEntry, TimetablePeriod, Homework, HomeworkSubmission, User } from '../../src/database/models/index.ts';
 import { runAsSchool } from '../../src/shared/context.ts';
 import { routeRegistry, type RouteInfo } from '../../src/shared/http/router.ts';
 import { roleTemplates } from '../../src/shared/rbac/role-templates.ts';
@@ -39,6 +39,10 @@ Object.assign(bodies, {
   'post /employees/:id/documents': () => ({ name: 'Doc', fileId: someId }),
   'patch /employees/assignments/:id': () => ({ employeeId: someId }),
   'post /attendance/:id/corrections': () => ({ status: 'late', reason: 'Wrong entry' }),
+  'post /fees/invoices/:id/discount': () => ({ amount: '5', reason: 'Because' }),
+  'post /fees/invoices/:id/waive': () => ({ reason: 'Because' }),
+  'post /fees/invoices/:id/cancel': () => ({ reason: 'Because' }),
+  'post /fees/payments/:id/refund': () => ({ amount: '5', reason: 'Because' }),
   'put /homework/:id/submission': () => ({ answer: 'Mine' }),
   'post /homework/submissions/:id/review': () => ({ status: 'returned', feedback: 'Again' }),
   'post /leave/:id/review': () => ({ status: 'approved' }),
@@ -90,10 +94,14 @@ beforeAll(async () => {
     const [sessionId, classId, sectionId, subjectId, studentId] = ['/academics/sessions', '/academics/classes', '/academics/sections', '/academics/subjects', '/students'].map((k) => idsOfA[k]!) as [string, string, string, string, string];
     await StudentEnrollment.create({ studentId, sessionId, classId, sectionId, enrolledOn: '2026-04-01' });
     const period = await TimetablePeriod.create({ name: 'Secret Period', startsAt: '08:00:00', endsAt: '08:45:00' });
+    const payment = await Payment.create({ receiptNumber: 'SECRETRCT', studentId, amount: '50.00', method: 'cash', paidOn: '2026-04-02' });
     const homework = await Homework.create({ sessionId, sectionId, subjectId, createdBy: user.id, title: 'Secret Work', assignedOn: '2026-04-02', dueOn: '2026-04-09' });
     Object.assign(idsOfA, {
       '/attendance': (await StudentAttendance.create({ studentId, sessionId, sectionId, date: '2026-04-02', status: 'present' })).id, '/attendance/students': studentId,
       '/timetable/periods': period.id, '/timetable/entries': (await TimetableEntry.create({ sessionId, sectionId, dayOfWeek: 1, periodId: period.id, subjectId, employeeId: idsOfA['/employees']! })).id,
+      '/fees/invoices': (await FeeInvoice.create({ invoiceNumber: 'SECRETINV', studentId, sessionId, classId, title: 'Secret Fee', issuedOn: '2026-04-01', dueOn: '2099-04-01', subtotal: '100.00', total: '100.00', balance: '100.00' })).id,
+      '/fees/payments': payment.id, '/fees/students': studentId, '/fees/refunds': (await Refund.create({ paymentId: payment.id, amount: '1.00', reason: 'Secret', parts: [] })).id,
+      '/fees/discounts': (await FeeDiscount.create({ studentId, sessionId, name: 'Secret Grant', kind: 'percent', value: '10' })).id,
       '/homework': homework.id, '/homework/submissions': (await HomeworkSubmission.create({ homeworkId: homework.id, studentId, answer: 'Secret', submittedAt: new Date() })).id,
     });
   });
@@ -112,7 +120,7 @@ describe('tenant isolation over HTTP', () => {
     expect(id, `Add a school A record for ${prefixOf(route.path)}`).toBeDefined();
     // Actions only a parent or student may take are tried by a student of B.
     const who = route.permission.some((p) => adminPermissions.includes(p)) || !route.permission.length ? adminB : studentB;
-    const res = await who.request(route.method, route.path.replace(/:\w+/, id!)).send(bodies[key(route)]?.() ?? {});
+    const res = await who.request(route.method, route.path.replace(/:\w+/, id!)).set('Idempotency-Key', crypto.randomUUID()).send(bodies[key(route)]?.() ?? {});
     expect([res.status, res.body.error?.code]).toEqual([404, 'NOT_FOUND']);
   });
   const lists = schoolRoutes().filter((r) => r.method === 'get' && !r.path.includes('/:') && !r.path.endsWith('/export'));
@@ -164,7 +172,7 @@ describe('permission matrix', () => {
   it('keeps the list of public routes deliberate', () => {
     expect(routeRegistry.filter((r) => r.access === 'public').map(key).sort()).toEqual([
       'get /auth/activation', 'get /health/live', 'get /health/ready', 'get /registrations/info', 'post /auth/activate', 'post /auth/forgot-password',
-      'post /auth/login', 'post /auth/logout', 'post /auth/refresh', 'post /auth/reset-password', 'post /registrations',
+      'post /auth/login', 'post /auth/logout', 'post /auth/refresh', 'post /auth/reset-password', 'post /fees/webhooks/razorpay', 'post /registrations',
     ]);
   });
 });

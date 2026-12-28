@@ -44,3 +44,9 @@ export async function portalPlacements(auth: AuthContext) {
   return enrollments.map((e) => ({ studentId: e.studentId, studentName: names.get(e.studentId)!, sectionId: e.sectionId, enrolledOn: e.enrolledOn }));
 }
 export const isPortal = (auth: AuthContext) => auth.userType === 'student' || auth.userType === 'parent';
+
+/** The same limit for records that belong to a student, such as invoices. */
+export async function ownedByStudentScope(auth: AuthContext): Promise<WhereOptions | undefined> {
+  const scope = await studentScope(auth);
+  return scope && { studentId: (await Student.findAll({ attributes: ['id'], where: scope })).map((s) => s.id) };
+}

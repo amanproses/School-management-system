@@ -1,6 +1,7 @@
 import { AcademicSession, SchoolClass, Section, Student, StudentEnrollment } from '../../database/models/index.ts';
 import { conflict, found, unprocessable } from '../../shared/errors.ts';
 import { today } from '../../shared/person.ts';
+import { invoiceEnrolment } from '../fees/billing.service.ts';
 
 type StudentRow = InstanceType<typeof Student>;
 export interface Placement { sessionId: string; sectionId: string; rollNumber?: string | null }
@@ -24,6 +25,7 @@ export async function enrol(student: StudentRow, { sessionId, sectionId, rollNum
   if (!found(await SchoolClass.findByPk(section.classId)).isActive) throw unprocessable('This class is not active');
   const enrollment = await StudentEnrollment.create({ studentId: student.id, sessionId, classId: section.classId, sectionId, rollNumber: rollNumber || null, enrolledOn: today() });
   await student.update({ currentEnrollmentId: enrollment.id });
+  await invoiceEnrolment(enrollment);
   return enrollment;
 }
 
