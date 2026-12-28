@@ -58,6 +58,8 @@ export interface CommonDataGridProps<R extends GridRow> {
   loading?: boolean;
   error?: unknown;
   toolbar?: ReactNode;
+  /** For grids inside a larger page: keeps its state out of the shared URL and shows only the search box. */
+  embedded?: boolean;
 }
 
 export interface Condition { field: string; operator: string; value?: string | number | boolean | (string | number)[] }

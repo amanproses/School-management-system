@@ -39,7 +39,7 @@ export function LoginForm() {
       <TextField control={control} name="email" label="Email" type="email" autoComplete="username" />
       <TextField control={control} name="password" label="Password" type="password" autoComplete="current-password" />
       <LoadingButton type="submit" className="w-full" loading={formState.isSubmitting || formState.isSubmitSuccessful && !problem}>Sign in</LoadingButton>
-      <TextLink href="/forgot-password">Forgot your password?</TextLink>
+      <div className="flex flex-wrap justify-between gap-2"><TextLink href="/forgot-password">Forgot your password?</TextLink><TextLink href="/register">Register a school</TextLink></div>
     </form>
   );
 }

@@ -18,7 +18,7 @@ let respond: (url: URL) => { status?: number; body: unknown };
 const rows = [{ id: "1", name: "Asha", age: 9, salary: "5.00" }, { id: "2", name: "Bala", age: 10, salary: "6.00" }];
 const profile = (permissions: string[]) => ({ user: { id: "u", name: "U", email: "u@x.test", userType: "staff" }, roles: [], permissions, dashboard: "school", school: null });
 
-function open(permissions: string[] = ["reports.export"], views: unknown[] = []) {
+function open(permissions: string[] = ["reports.export"], views: unknown[] = [], embedded = false) {
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const url = new URL(input, "http://localhost");
     if (url.pathname.endsWith("/auth/me")) return Response.json({ data: profile(permissions) });
@@ -27,7 +27,7 @@ function open(permissions: string[] = ["reports.export"], views: unknown[] = [])
     const { status = 200, body } = respond(url);
     return Response.json(body, { status });
   }));
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SessionProvider><CommonDataGrid config={config} /></SessionProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SessionProvider><CommonDataGrid config={config} embedded={embedded} /></SessionProvider></QueryClientProvider>);
 }
 const last = () => calls.at(-1)!.searchParams;
 beforeEach(() => { calls = []; deleted.mockClear(); respond = () => ({ body: { data: rows, meta: { page: 1, pageSize: 25, total: 60 } } }); });
@@ -72,6 +72,15 @@ describe("CommonDataGrid", () => {
     await screen.findByText("Asha");
     expect(within(screen.getByRole("table")).queryByText("Age")).toBeNull();
     expect([last().get("sort"), last().get("pageSize")]).toEqual(["age:desc", "10"]);
+  });
+  it("keeps an embedded grid out of the shared URL", async () => {
+    window.history.replaceState(null, "", "/?sort=startsOn%3Adesc&q=other");
+    open([], [], true);
+    await userEvent.type(await screen.findByRole("searchbox"), "ash");
+    await waitFor(() => expect(last().get("search")).toBe("ash"));
+    expect(last().get("sort")).toBe("name:asc");
+    expect(window.location.search).toBe("?sort=startsOn%3Adesc&q=other");
+    window.history.replaceState(null, "", "/");
   });
   it("tells an empty list from an empty search", async () => {
     respond = () => ({ body: { data: [], meta: { page: 1, pageSize: 25, total: 0 } } });

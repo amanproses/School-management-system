@@ -6,7 +6,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3,
   timeout: 30_000,
-  use: { baseURL: process.env.E2E_URL ?? "http://localhost:3000", trace: "retain-on-failure", screenshot: "only-on-failure" },
+  use: { baseURL: process.env.E2E_URL ?? "http://localhost:3000", actionTimeout: 10_000, trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 800 } } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },

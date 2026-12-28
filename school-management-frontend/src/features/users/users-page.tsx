@@ -69,7 +69,7 @@ function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<R
         if (editsRoles && [...roleIds].sort().join() !== [...current].sort().join()) await api.put(`/users/${user.id}/roles`, { roleIds });
         toast.success("Changes saved");
       }
-      await Promise.all([client.invalidateQueries({ queryKey: ["grid", "/users"] }), client.invalidateQueries({ queryKey: ["user", user?.id] })]);
+      await Promise.all([client.invalidateQueries({ queryKey: ["onboarding"] }), client.invalidateQueries({ queryKey: ["grid", "/users"] }), client.invalidateQueries({ queryKey: ["user", user?.id] })]);
       onClose();
     } catch (error) {
       showFormError(error, setError, ["name", "email", "phone", "roleIds"]);
@@ -98,7 +98,7 @@ function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<R
     </form>
   );
 }
-export function UsersPage() {
+export function UsersPage({ embedded }: { embedded?: boolean }) {
   const client = useQueryClient();
   const { can, user: me } = useSession();
   const [open, setOpen] = useState<string>();
@@ -125,11 +125,12 @@ export function UsersPage() {
       { label: "Activate", icon: UserCheck, permission: "user.manage", visible: (r) => r.status === "inactive", onSelect: setStatusFor },
     ],
   }), [me.id]);
+  const add = can("user.manage") && <Button size="sm" onClick={() => setOpen("new")}><Plus /> Add user</Button>;
   const deactivating = statusFor?.status !== "inactive";
   return (
     <>
-      <PageHeader title="Users" description="People who can sign in to your school" actions={can("user.manage") && <Button size="sm" onClick={() => setOpen("new")}><Plus /> Add user</Button>} />
-      <CommonDataGrid config={config} />
+      {embedded ? <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Users</h3>{add}</div> : <PageHeader title="Users" description="People who can sign in to your school" actions={add} />}
+      <CommonDataGrid config={config} embedded={embedded} />
       {open && <UserSheet id={open} onClose={() => setOpen(undefined)} />}
       {statusFor && <ConfirmDialog open onOpenChange={(o) => !o && setStatusFor(undefined)} destructive={deactivating}
         title={`${deactivating ? "Deactivate" : "Activate"} ${statusFor.name}?`} confirmLabel={deactivating ? "Deactivate" : "Activate"}

@@ -44,17 +44,20 @@ function useDebounced<T>(value: T, delay = 300) {
 
 export function CommonDataGrid<R extends GridRow>(props: CommonDataGridProps<R>) {
   const { module } = props.config;
-  const views = useQuery({ queryKey: ["grid-views", module], queryFn: () => api.get<SavedView[]>(`/grid-views?module=${module}`), staleTime: 60_000 });
+  const views = useQuery({ queryKey: ["grid-views", module], queryFn: () => api.get<SavedView[]>(`/grid-views?module=${module}`), staleTime: 60_000, enabled: !props.embedded });
   // The default view decides the first request, so it is read before the list loads. If it fails, the standard layout still works.
-  if (views.isPending) return <GridSkeleton />;
+  if (views.isPending && !props.embedded) return <GridSkeleton />;
   return <Grid {...props} views={views.data ?? NO_ROWS} />;
 }
 
-function Grid<R extends GridRow>({ config, data: given, loading, error: givenError, toolbar, views }: CommonDataGridProps<R> & { views: SavedView[] }) {
+function Grid<R extends GridRow>({ config, data: given, loading, error: givenError, toolbar, embedded = false, views }: CommonDataGridProps<R> & { views: SavedView[] }) {
   const session = useSession();
   const isPhone = useIsPhone();
   const base = useMemo(() => defaultState(config), [config]);
-  const [state, setState] = useState<GridState>(() => readUrl(applyView(base, views.find((v) => v.isDefault)), new URLSearchParams(window.location.search)));
+  const [state, setState] = useState<GridState>(() => {
+    const start = applyView(base, views.find((v) => v.isDefault));
+    return embedded ? start : readUrl(start, new URLSearchParams(window.location.search));
+  });
   const [selection, setSelection] = useState<Record<string, true>>({});
   const [columnSearch, setColumnSearch] = useState(() => Object.values(state.columnFilters).some(Boolean));
   const [exporting, setExporting] = useState(false);
@@ -70,9 +73,10 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
 
   const debounced = useDebounced(state);
   useEffect(() => {
+    if (embedded) return;
     const query = writeUrl(debounced, new URLSearchParams(window.location.search));
     window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
-  }, [debounced]);
+  }, [debounced, embedded]);
 
   const query = useMemo(() => buildQuery({ search: debounced.search, sort: state.sort, filter: debounced.filter, columnFilters: debounced.columnFilters }, queryable).toString(), [debounced, state.sort, queryable]);
   const path = `${config.endpoint}?${new URLSearchParams([...new URLSearchParams(query), ["page", String(state.page)], ["pageSize", String(state.pageSize)]])}`;
@@ -137,11 +141,11 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
           <Search aria-hidden className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" className="h-7 pl-7" aria-label={`Search ${config.title}`} placeholder={config.searchPlaceholder ?? "Search"} value={state.search} onChange={(e) => update({ search: e.target.value })} />
         </div>
-        <FilterBuilder filter={state.filter} columns={queryable} onChange={(filter) => update({ filter })} />
-        <Button variant="outline" size="sm" aria-pressed={columnSearch} onClick={() => { if (columnSearch) update({ columnFilters: {} }); setColumnSearch(!columnSearch); }}><TextSearch /> Column search</Button>
+        {!embedded && <><FilterBuilder filter={state.filter} columns={queryable} onChange={(filter) => update({ filter })} />
+        <Button variant="outline" size="sm" aria-pressed={columnSearch} onClick={() => { if (columnSearch) update({ columnFilters: {} }); setColumnSearch(!columnSearch); }}><TextSearch /> Column search</Button></>}
         {filtered && <Button variant="ghost" size="sm" onClick={clear}><X /> Clear</Button>}
         {own.isFetching && page && <Spinner className="text-muted-foreground" />}
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        {!embedded && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {toolbar}
           <ColumnManager columns={columns} state={state} update={update} />
           <SavedViews module={config.module} views={views} state={state} onApply={(v) => { setSelection({}); setState(applyView(base, v)); }} onReset={() => { setSelection({}); setState(base); }} />
@@ -153,7 +157,7 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-        </div>
+        </div>}
       </div>
       {selectedIds.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b bg-accent px-3 py-1.5 text-sm">
@@ -163,7 +167,7 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
         </div>
       )}
       {error && !page ? <ErrorState error={error} onRetry={() => void own.refetch()} /> : (
-        <div className="relative max-h-[calc(100dvh-15rem)] min-h-48 overflow-auto" tabIndex={0} role="region" aria-label={`${config.title} table, scrollable`}>
+        <div className={cn("relative overflow-auto", embedded ? "max-h-96 min-h-28" : "max-h-[calc(100dvh-15rem)] min-h-48")} tabIndex={0} role="region" aria-label={`${config.title} table, scrollable`}>
           <DndContext id={`grid-${config.module}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => update({ columnOrder: reorder(state.columnOrder, e) })}>
             <table aria-busy={own.isFetching} className="border-separate border-spacing-0 text-sm" style={{ width: table.getTotalSize(), minWidth: "100%", tableLayout: "fixed" }}>
               <thead>
@@ -185,7 +189,7 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
                 )}
               </thead>
               <tbody className={cn("transition-opacity", own.isPlaceholderData && "opacity-60")}>
-                {waiting ? Array.from({ length: 8 }, (_, i) => <tr key={i}>{headers.map((h) => <td key={h.id} className={cn("border-b px-3", rowHeight[state.density])}><Skeleton className="h-3.5 w-3/4" /></td>)}</tr>)
+                {waiting ? Array.from({ length: embedded ? 3 : 8 }, (_, i) => <tr key={i}>{headers.map((h) => <td key={h.id} className={cn("border-b px-3", rowHeight[state.density])}><Skeleton className="h-3.5 w-3/4" /></td>)}</tr>)
                   : table.getRowModel().rows.map((row) => (
                     <tr key={row.id} aria-selected={hasSelect ? row.getIsSelected() : undefined} className="group">
                       {row.getVisibleCells().map((cell) => {

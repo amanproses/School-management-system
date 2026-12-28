@@ -117,6 +117,7 @@ describe('platform administration', () => {
   it('cannot reach school users through the platform user endpoints', async () => {
     const teacher = await signIn(await makeSchool(), ['teacher']);
     expect((await platform.get(`/platform/users?search=${teacher.user.email}`)).body.meta.total).toBe(0);
+    expect((await platform.get(`/platform/users/${teacher.user.id}`)).status).toBe(404);
     expect((await platform.patch(`/platform/users/${teacher.user.id}`, { name: 'Changed' })).status).toBe(404);
     expect((await platform.put(`/platform/users/${teacher.user.id}/status`, { status: 'inactive' })).status).toBe(404);
     expect((await platform.post('/platform/users', { name: 'Second Admin', email: `${unique('p')}@example.test` })).status).toBe(201);

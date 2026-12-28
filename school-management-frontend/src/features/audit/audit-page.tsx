@@ -11,11 +11,11 @@ interface AuditRow extends GridRow { createdAt: string; userName: string; action
 const show = (v: unknown) => (v === null || v === undefined || v === "" ? "–" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v as string | number | boolean));
 const label = (key: string) => humanize(key.replace(/([A-Z])/g, " $1").toLowerCase());
 
-export function AuditPage() {
+export function AuditPage({ endpoint = "/audit-logs" }: { endpoint?: "/audit-logs" | "/platform/audit-logs" }) {
   const { school } = useSession();
   const [entry, setEntry] = useState<AuditRow>();
   const [config] = useState<GridConfig<AuditRow>>(() => ({
-    module: "audit-logs", title: "Audit log", endpoint: "/audit-logs", defaultSort: "createdAt:desc", searchPlaceholder: "Action, record or summary", onRowOpen: setEntry,
+    module: "audit-logs", title: "Audit log", endpoint, defaultSort: "createdAt:desc", searchPlaceholder: "Action, record or summary", onRowOpen: setEntry,
     columns: [
       { key: "createdAt", header: "When", type: "datetime", width: 180, pinned: "start" },
       { key: "userName", header: "User", type: "text", width: 180, queryable: false },

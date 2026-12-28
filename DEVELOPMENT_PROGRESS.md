@@ -5,28 +5,48 @@
 | Phase | State |
 |---|---|
 | 1 Architecture docs | Done |
-| 2 Foundation | Done (backend). Frontend is scaffolded with shadcn/ui |
-| 3 Database and auth | Done. 98 backend tests pass, including tenant isolation |
-| 4 Design system and data grid | Next |
-| 5 to 10 | Not started |
+| 2 Foundation | Done |
+| 3 Database and auth | Done |
+| 4 Design system and data grid | Done |
+| 5 Onboarding | Done. Workflow 1 passes in the browser on desktop and mobile |
+| 6 Core school | **Next**: employees, leave, admissions, students, parents, promotion, documents (workflows 2 and 3) |
+| 7a, 7b, 7c, 8, 9, 10 | Not started |
+
+Last full check: 158 backend tests, 24 frontend unit tests, 17 browser tests (1 more is skipped on mobile by design).
 
 ## Run it
 
 ```
 cd school-management-backend
-npm run db:migrate && npm run db:seed    # Super Admin comes from .env
-npm run dev                              # http://localhost:4000/api/v1/health/ready
-npm test                                 # uses sms_test, sms_test_2 to sms_test_4
+npm run db:migrate && npm run db:seed && npm run db:seed:demo   # Super Admin and DEMO_PASSWORD come from .env
+npm run dev                    # http://localhost:4000/api/v1/health/ready
+npm test                       # uses sms_test, sms_test_2 to sms_test_4
+npm run docs:api               # refreshes the endpoint list in API_DOCUMENTATION.md
+
+cd school-management-frontend
+npm run dev                    # http://localhost:3000
+npm test
+npx playwright test            # both servers must run. E2E_URL changes the address
 ```
+
+Demo accounts: `<role>@greenfield.test` and `<role>@riverside.test`, for example `school.admin@greenfield.test`. The password is `DEMO_PASSWORD`.
 
 ## Notes for the next session
 
 - Every route is made with `createRouter()` and must state its access. `tests/integration/routes.test.ts` fails until a new route prefix with an id adds a school A record.
+- Simple records use `crudRoutes()` in the API and a `Resource` with `ResourcePage` in the interface.
+- Platform context has no school filter. Platform code that reads tenant tables must say which rows it wants, as `within()` does in `users.service.ts`.
 - Transactions propagate by themselves. Use `inTransaction()`, not `sequelize.transaction()`.
 - The connection uses READ COMMITTED so that reads after a row lock see committed data.
-- `MAIL_DRIVER=log` writes mail to `school-management-backend/storage/mail`.
+- `MAIL_DRIVER=log` writes mail to `school-management-backend/storage/mail`. The onboarding browser test reads its activation link there.
+- Use `embedded` for a data grid that shares a page with another, or they share URL state.
+- `API_ORIGIN` is fixed when the frontend is built.
+- Next keeps the previous page hidden in the DOM. Browser tests should use `getByRole`, which ignores hidden elements.
 
 ## Known limits
 
+- Plan limits (students, staff) and subscription end dates are stored but not enforced yet.
+- Browser tests leave their schools, roles and users in the development database.
 - PDF exports use DejaVu Sans, which has no Devanagari glyphs.
+- Not run yet: compiled backend (`npm start`), S3 storage, SMTP delivery, `db:rollback`.
 - ESLint 10 is newer than the range `eslint-plugin-react` declares. npm warns about it.

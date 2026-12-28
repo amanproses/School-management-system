@@ -6,11 +6,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, messageOf } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-interface Base<T extends FieldValues> { control: Control<T>; name: FieldPath<T>; label: string; hint?: string; required?: boolean; className?: string }
+/** Inputs hold text while the submitted values may be numbers or null, so the output type is left open. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+interface Base<T extends FieldValues> { control: Control<T, any, any>; name: FieldPath<T>; label: string; hint?: string; required?: boolean; className?: string }
 
 export function FieldShell({ id, label, hint, error, required, className, children }: { id: string; label: string; hint?: string; error?: string; required?: boolean; className?: string; children: ReactNode }) {
   return (
@@ -71,6 +74,17 @@ export function CheckboxGroupField<T extends FieldValues>({ control, name, label
         </fieldset>
       );
     }} />
+  );
+}
+export function SwitchField<T extends FieldValues>({ control, name, label, hint, className }: Base<T>) {
+  const id = useId();
+  return (
+    <Controller control={control} name={name} render={({ field }) => (
+      <div className={cn("flex items-start justify-between gap-3", className)}>
+        <div><Label htmlFor={id} className="text-sm">{label}</Label>{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>
+        <Switch id={id} checked={Boolean(field.value)} onCheckedChange={field.onChange} />
+      </div>
+    )} />
   );
 }
 /** Puts server validation messages next to their fields. Anything else becomes a toast. */

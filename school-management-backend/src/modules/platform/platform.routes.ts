@@ -103,6 +103,7 @@ gridRoutes(r, '/plans', {
     maxStudents: { label: 'Student limit', type: 'number' }, maxStaff: { label: 'Staff limit', type: 'number' }, trialDays: { label: 'Trial days', type: 'number' }, isActive: { label: 'Active', type: 'boolean' },
   },
 }, allow('platform.plans.view'));
+r.get('/plans/:id', { ...allow('platform.plans.view'), params: idParams }, async ({ params }) => found(await SubscriptionPlan.findByPk(params.id), 'Plan'));
 r.post('/plans', { ...allow('platform.plans.manage'), body: planSchema, status: 201 }, ({ body }) => inTransaction(async () => {
   if (await SubscriptionPlan.findOne({ where: { code: body.code } })) throw conflict('Another plan already uses this code');
   const plan = await SubscriptionPlan.create(body);
@@ -122,6 +123,10 @@ gridRoutes(r, '/users', { ...usersGrid, name: 'platform-users', title: 'Platform
 r.post('/users', { ...allow('platform.users.manage'), body: createUserSchema.omit({ roleIds: true }), status: 201 }, async ({ auth, body }) => {
   const role = found(await Role.findOne({ where: { code: 'super_admin', schoolId: null } }), 'Role');
   return users.createUser(auth, { ...body, roleIds: [role.id] });
+});
+r.get('/users/:id', { ...allow('platform.users.view'), params: idParams }, async ({ params }) => {
+  found(await User.findOne({ where: { id: params.id, schoolId: null } }), 'User');
+  return users.getUser(params.id);
 });
 r.patch('/users/:id', { ...allow('platform.users.manage'), params: idParams, body: updateUserSchema }, ({ auth, params, body }) => users.updateUser(auth, params.id, body));
 r.put('/users/:id/status', { ...allow('platform.users.manage'), params: idParams, body: userStatusSchema }, ({ auth, params, body }) => users.setStatus(auth, params.id, body.status));
