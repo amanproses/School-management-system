@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AcademicSession, Department, Designation, Employee, EmployeeDocument, EmployeeLeave, FeeCategory, FeeDiscount, FeeInvoice, FeeStructure, Payment, Refund, LeaveType, Parent, Room, SchoolClass, Section, StoredFile, Student, StudentAdmission, StudentDocument, StudentParent, Subject, StudentAttendance, StudentEnrollment, TeacherAssignment, TimetableEntry, TimetablePeriod, Homework, HomeworkSubmission, User } from '../../src/database/models/index.ts';
+import { AcademicSession, Department, Designation, Employee, EmployeeDocument, EmployeeLeave, ExaminationClass, Examination, ExamPaper, ExamType, FeeCategory, FeeDiscount, FeeInvoice, FeeStructure, GradeScale, MarkSheet, Payment, Refund, ReportCard, LeaveType, Parent, Room, SchoolClass, Section, StoredFile, Student, StudentAdmission, StudentDocument, StudentParent, Subject, StudentAttendance, StudentEnrollment, StudentMark, TeacherAssignment, TimetableEntry, TimetablePeriod, Homework, HomeworkSubmission, User } from '../../src/database/models/index.ts';
 import { runAsSchool } from '../../src/shared/context.ts';
 import { routeRegistry, type RouteInfo } from '../../src/shared/http/router.ts';
 import { roleTemplates } from '../../src/shared/rbac/role-templates.ts';
@@ -39,6 +39,10 @@ Object.assign(bodies, {
   'post /employees/:id/documents': () => ({ name: 'Doc', fileId: someId }),
   'patch /employees/assignments/:id': () => ({ employeeId: someId }),
   'post /attendance/:id/corrections': () => ({ status: 'late', reason: 'Wrong entry' }),
+  'put /exams/:id/papers': () => ({ classId: crypto.randomUUID(), papers: [] }),
+  'put /exams/sheets/:id/marks': () => ({ marks: [] }),
+  'post /exams/sheets/:id/review': () => ({ status: 'approved' }),
+  'post /exams/marks/:id/correct': () => ({ status: 'absent', reason: 'Because' }),
   'post /fees/invoices/:id/discount': () => ({ amount: '5', reason: 'Because' }),
   'post /fees/invoices/:id/waive': () => ({ reason: 'Because' }),
   'post /fees/invoices/:id/cancel': () => ({ reason: 'Because' }),
@@ -103,6 +107,18 @@ beforeAll(async () => {
       '/fees/payments': payment.id, '/fees/students': studentId, '/fees/refunds': (await Refund.create({ paymentId: payment.id, amount: '1.00', reason: 'Secret', parts: [] })).id,
       '/fees/discounts': (await FeeDiscount.create({ studentId, sessionId, name: 'Secret Grant', kind: 'percent', value: '10' })).id,
       '/homework': homework.id, '/homework/submissions': (await HomeworkSubmission.create({ homeworkId: homework.id, studentId, answer: 'Secret', submittedAt: new Date() })).id,
+    });
+  });
+  await runAsSchool(a.id, async () => {
+    const [sessionId, classId, sectionId, subjectId, studentId] = ['/academics/sessions', '/academics/classes', '/academics/sections', '/academics/subjects', '/students'].map((k) => idsOfA[k]!) as [string, string, string, string, string];
+    const [type, scale] = [await ExamType.create({ name: 'Secret Type' }), await GradeScale.create({ name: 'Secret Scale', bands: [{ grade: 'A', from: 0, remark: null }] })];
+    const exam = await Examination.create({ sessionId, examTypeId: type.id, gradeScaleId: scale.id, name: 'Secret Exam', startsOn: '2026-05-01', endsOn: '2026-05-09' });
+    await ExaminationClass.create({ examinationId: exam.id, classId });
+    const paper = await ExamPaper.create({ examinationId: exam.id, classId, subjectId, date: '2026-05-01', startsAt: '09:00:00', endsAt: '10:00:00', maxMarks: '100', passMarks: '33' });
+    Object.assign(idsOfA, {
+      '/exams': exam.id, '/exams/types': type.id, '/exams/grade-scales': scale.id, '/exams/students': studentId,
+      '/exams/sheets': (await MarkSheet.create({ examinationId: exam.id, paperId: paper.id, sessionId, sectionId, subjectId })).id, '/exams/marks': (await StudentMark.create({ paperId: paper.id, studentId, marks: '50' })).id,
+      '/exams/report-cards': (await ReportCard.create({ examinationId: exam.id, studentId, classId, sectionId, version: 1, total: '50', maxTotal: '100', percentage: '50', grade: 'A', result: 'pass', content: { exam: 'Secret Exam', session: 'S', student: 'Secret Person', admissionNumber: 'A1', className: 'C', section: 'A', rollNumber: null, lines: [] } })).id,
     });
   });
   await runAsSchool(b.id, async () => {

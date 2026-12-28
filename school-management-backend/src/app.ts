@@ -15,6 +15,7 @@ import { auditRoutes } from './modules/audit/audit.routes.ts';
 import { authRoutes } from './modules/auth/auth.routes.ts';
 import { fileRoutes } from './modules/files/files.routes.ts';
 import { employeeRoutes } from './modules/employees/employees.routes.ts';
+import { examRoutes } from './modules/exams/exams.routes.ts';
 import { feeRoutes } from './modules/fees/fees.routes.ts';
 import { feeSetupRoutes } from './modules/fees/fee-setup.routes.ts';
 import { gridViewRoutes } from './modules/grid-views/grid-views.routes.ts';
@@ -29,7 +30,7 @@ import { studentRoutes } from './modules/students/students.routes.ts';
 import { userRoutes } from './modules/users/users.routes.ts';
 import type { ApiRouter } from './shared/http/router.ts';
 
-const modules: ApiRouter[] = [healthRoutes, authRoutes, userRoutes, roleRoutes, auditRoutes, gridViewRoutes, fileRoutes, registrationRoutes, platformRoutes, schoolRoutes, academicRoutes, feeSetupRoutes, employeeRoutes, leaveRoutes, studentRoutes, parentRoutes, admissionRoutes, attendanceRoutes, timetableRoutes, homeworkRoutes, feeRoutes];
+const modules: ApiRouter[] = [healthRoutes, authRoutes, userRoutes, roleRoutes, auditRoutes, gridViewRoutes, fileRoutes, registrationRoutes, platformRoutes, schoolRoutes, academicRoutes, feeSetupRoutes, employeeRoutes, leaveRoutes, studentRoutes, parentRoutes, admissionRoutes, attendanceRoutes, timetableRoutes, homeworkRoutes, feeRoutes, examRoutes];
 
 export function createApp() {
   const app = express();

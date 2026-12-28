@@ -142,6 +142,43 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | POST | `/employees/:id/account` | `user.manage` |
 | POST | `/employees/:id/documents` | `employee.update` |
 
+### exams
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/exams/types` | `exam.view` |
+| GET | `/exams/types/export` | `exam.view` |
+| GET | `/exams/types/:id` | `exam.view` |
+| POST | `/exams/types` | `exam.create` |
+| PATCH | `/exams/types/:id` | `exam.create` |
+| DELETE | `/exams/types/:id` | `exam.create` |
+| GET | `/exams/grade-scales` | `exam.view` |
+| GET | `/exams/grade-scales/export` | `exam.view` |
+| GET | `/exams/grade-scales/:id` | `exam.view` |
+| POST | `/exams/grade-scales` | `exam.create` |
+| PATCH | `/exams/grade-scales/:id` | `exam.create` |
+| DELETE | `/exams/grade-scales/:id` | `exam.create` |
+| GET | `/exams/sheets` | `exam.view` |
+| GET | `/exams/sheets/export` | `exam.view` |
+| GET | `/exams/sheets/:id` | `exam.view` |
+| PUT | `/exams/sheets/:id/marks` | `exam.marks.enter` |
+| POST | `/exams/sheets/:id/review` | `exam.approve` |
+| POST | `/exams/marks/:id/correct` | `exam.correct` |
+| GET | `/exams/report-cards` | `exam.view` |
+| GET | `/exams/report-cards/export` | `exam.view` |
+| GET | `/exams/report-cards/:id` | `exam.view` |
+| GET | `/exams/report-cards/:id/pdf` | `exam.view` |
+| GET | `/exams/students/:id` | `exam.view` |
+| GET | `/exams` | `exam.view` |
+| GET | `/exams/export` | `exam.view` |
+| POST | `/exams` | `exam.create` |
+| GET | `/exams/:id` | `exam.view` |
+| PATCH | `/exams/:id` | `exam.create` |
+| DELETE | `/exams/:id` | `exam.create` |
+| PUT | `/exams/:id/papers` | `exam.create` |
+| POST | `/exams/:id/open` | `exam.create` |
+| POST | `/exams/:id/publish` | `exam.publish` |
+
 ### fee-setup
 
 | Method | Path | Access |
