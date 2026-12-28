@@ -11,9 +11,9 @@ import { FieldShell } from "./fields";
 
 export interface Lookup { endpoint: string; label: (row: Record<string, unknown>) => string; detail?: (row: Record<string, unknown>) => string }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-interface Props<T extends FieldValues> { control: Control<T, any, any>; name: FieldPath<T>; label: string; hint?: string; required?: boolean; className?: string; lookup: Lookup; initialLabel?: string }
+interface Props<T extends FieldValues> { control: Control<T, any, any>; name: FieldPath<T>; label: string; hint?: string; required?: boolean; className?: string; lookup: Lookup; initialLabel?: string; disabled?: boolean }
 /** Picks one record from a list that may be too long for a menu. The search runs on the server. */
-export function LookupField<T extends FieldValues>({ control, name, label, hint, required, className, lookup, initialLabel }: Props<T>) {
+export function LookupField<T extends FieldValues>({ control, name, label, hint, required, className, lookup, initialLabel, disabled }: Props<T>) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -28,7 +28,7 @@ export function LookupField<T extends FieldValues>({ control, name, label, hint,
     <Controller control={control} name={name} render={({ field, fieldState }) => (
       <FieldShell {...{ id, label, hint, required, className }} error={fieldState.error?.message}>
         <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger render={<Button id={id} ref={field.ref} type="button" variant="outline" role="combobox" aria-expanded={open} aria-invalid={fieldState.invalid || undefined} className="w-full justify-between font-normal" />}>
+          <PopoverTrigger render={<Button id={id} ref={field.ref} type="button" variant="outline" role="combobox" disabled={disabled} aria-expanded={open} aria-invalid={fieldState.invalid || undefined} className="w-full justify-between font-normal" />}>
             <span className={field.value ? "truncate" : "truncate text-muted-foreground"}>{field.value ? (chosen ?? "Selected") : "Search and select"}</span><ChevronsUpDown className="text-muted-foreground" />
           </PopoverTrigger>
           <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-0">

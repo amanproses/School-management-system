@@ -11,11 +11,12 @@
 | 5 Onboarding | Done. Workflow 1 passes in the browser on desktop and mobile |
 | 6 Core school | Done. Workflows 2 and 3 pass in the browser on desktop and mobile |
 | 7a Attendance, timetable, homework | Done. Workflow 4 passes in the browser on desktop and mobile |
-| 7b Fees and payments | **Next** (workflow 5) |
-| 7c, 8, 9 | Not started |
+| 7b Fees and payments | **Done.** Workflow 5 passes in the browser |
+| 7c Exams | **Next** (workflow 6) |
+| 8, 9 | Not started |
 | 10 Deployment | Skipped by decision of the owner, 2026-12-28 |
 
-Last full check: 274 backend tests, 24 frontend unit tests, 29 browser tests (1 more is skipped on mobile by design).
+Last full check: 312 backend tests, 24 frontend unit tests, 33 browser tests (1 more is skipped on mobile by design).
 
 ## Run it
 
@@ -52,6 +53,8 @@ Demo accounts: `<role>@greenfield.test` and `<role>@riverside.test`, for example
 ## Known limits
 
 - Plan limits for students and staff are enforced. Subscription end dates are not yet.
+- Razorpay uses one set of keys from `.env`, so online money of every school goes to one account. Live checkout was not tried, because no test keys are set. Signatures, webhooks and refunds are tested with locally signed data.
+- "Today" is the UTC date. Between 00:00 and 05:30 in India it is still the previous day.
 - Browser tests leave their schools, roles and users in the development database.
 - PDF exports use DejaVu Sans, which has no Devanagari glyphs.
 - Not run yet: compiled backend (`npm start`), S3 storage, SMTP delivery, `db:rollback`.

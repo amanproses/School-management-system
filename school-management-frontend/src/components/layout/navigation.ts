@@ -1,4 +1,4 @@
-import { BookOpen, BookUser, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarOff, ClipboardCheck, ClipboardList, Clock, DoorOpen, FileText, GraduationCap, HeartHandshake, IdCard, Inbox, LayoutDashboard, Layers, NotebookPen, Presentation, School, Settings, ShieldCheck, Tags, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
+import { BadgePercent, BookOpen, BookUser, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarOff, ClipboardCheck, ClipboardList, Clock, CreditCard, DoorOpen, FileText, GraduationCap, HandCoins, HeartHandshake, IdCard, Inbox, LayoutDashboard, Layers, NotebookPen, Presentation, ReceiptText, School, Settings, ShieldCheck, Tags, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 
 export interface NavItem { label: string; href: string; icon: LucideIcon; permission?: string | readonly string[] }
 export interface NavGroup { label?: string; items: NavItem[] }
@@ -39,6 +39,10 @@ export const schoolNavigation: NavGroup[] = [
   {
     label: "Fees",
     items: [
+      { label: "Collect fees", href: "/app/fees/collect", icon: HandCoins, permission: "fee.collect" },
+      { label: "Fees and invoices", href: "/app/fees/invoices", icon: ReceiptText, permission: "fee.view" },
+      { label: "Payments", href: "/app/fees/payments", icon: CreditCard, permission: ["fee.collect", "fee.refund"] },
+      { label: "Discounts", href: "/app/fees/discounts", icon: BadgePercent, permission: "fee.discount" },
       { label: "Fee categories", href: "/app/fees/categories", icon: Tags, permission: "fee.create" },
       { label: "Fee structures", href: "/app/fees/structures", icon: Wallet, permission: ["fee.create", "fee.collect"] },
     ],

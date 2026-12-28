@@ -9,7 +9,7 @@ describe("navigation", () => {
     expect(navFor()).toEqual(["Dashboard"]);
     expect(navFor("user.view")).toEqual(["Dashboard", "Users"]);
     expect(navFor("user.view", "role.view", "audit.view")).toEqual(["Dashboard", "Users", "Roles", "Audit log"]);
-    expect(navFor("fee.collect")).toEqual(["Dashboard", "Fee structures"]);
+    expect(navFor("fee.collect")).toEqual(["Dashboard", "Collect fees", "Payments", "Fee structures"]);
   });
   it("accepts any one permission from a list", () => {
     expect(hasPermission(new Set(["b"]), ["a", "b"])).toBe(true);

@@ -25,6 +25,8 @@ export interface FormField {
   lookup?: Lookup;
   /** Name of the record already chosen in a search field */
   chosenLabel?: string;
+  /** Field of the edited record that holds that name */
+  chosenFrom?: string;
   required?: boolean;
   hint?: string;
   placeholder?: string;
@@ -95,7 +97,7 @@ export function RecordForm({ groups, schema, defaults = {}, record, submitLabel,
     if (f.showIf && !f.showIf(values)) return null;
     const shared = { control, name: f.name, label: f.label, hint: f.hint, required: f.required, className: f.wide || f.kind === "multiline" || f.kind === "checkboxes" ? "sm:col-span-full" : undefined };
     const disabled = Boolean(record && f.createOnly);
-    if (f.lookup) return <LookupField key={f.name} {...shared} lookup={f.lookup} initialLabel={f.chosenLabel} />;
+    if (f.lookup) return <LookupField key={f.name} {...shared} lookup={f.lookup} initialLabel={f.chosenLabel ?? (f.chosenFrom && (record?.[f.chosenFrom] as string | undefined))} disabled={disabled} />;
     if (f.kind === "checkboxes") return <CheckboxGroupField key={f.name} {...shared} options={f.options ?? []} />;
     if (f.source) return <SourceSelect key={f.name} {...shared} source={f.source} disabled={disabled} />;
     if (f.kind === "select") return <SelectField key={f.name} {...shared} options={f.options ?? []} disabled={disabled} />;

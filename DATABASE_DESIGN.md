@@ -30,7 +30,7 @@ MySQL 8.4, InnoDB, utf8mb4.
 
 **Homework [T]:** homework [S], homework_files, homework_submissions
 
-**Finance [T]:** fee_categories, fee_structures, fee_structure_items, fee_installments, fee_discounts, student_fee_invoices, student_fee_invoice_items, payments, payment_allocations, payment_receipts, refunds, gateway_orders, gateway_events
+**Finance [T]:** fee_categories, fee_structures, fee_structure_items, fee_installments, fee_discounts, student_fee_invoices, student_fee_invoice_items, payments, payment_allocations, refunds, gateway_orders, gateway_events (the receipt number is on payments), refunds, gateway_orders, gateway_events
 
 **Exams [T]:** grade_scales, examinations, examination_classes, examination_subjects (holds the exam timetable), student_marks, mark_corrections, report_cards
 
@@ -61,6 +61,6 @@ MySQL 8.4, InnoDB, utf8mb4.
 | New student | student_admissions → student_documents → students → parents → student_parents → student_enrollments → student_fee_invoices |
 | New teacher | employees → users → user_roles → teacher_assignments |
 | Attendance | teacher_assignments → student_enrollments → student_attendance → attendance_corrections |
-| Fees | fee_structures → student_fee_invoices → payments → payment_allocations → payment_receipts |
+| Fees | fee_structures → student_fee_invoices → payments → payment_allocations → refunds |
 | Exams | examinations → examination_subjects → student_marks → report_cards |
 | Parent / student | student_parents or students.user_id scope every read |

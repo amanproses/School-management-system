@@ -21,7 +21,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       <MotionConfig reducedMotion="user">
         <TooltipProvider>{children}</TooltipProvider>
-        <Toaster position="top-right" theme="light" />
+        <Toaster position="top-center" />
       </MotionConfig>
     </QueryClientProvider>
   );
