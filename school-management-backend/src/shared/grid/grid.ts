@@ -142,7 +142,7 @@ function toOrder(def: GridDefinition, allowed: Set<string>, sort: string) {
   return [...order, [col(`${def.model.name}.id`), 'ASC'] as [ReturnType<typeof col>, string]];
 }
 
-const pick = (row: Record<string, unknown>, path: string) =>
+export const pick = (row: Record<string, unknown>, path: string) =>
   path.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown> | null | undefined)?.[k], row) ?? null;
 
 export async function runGrid(def: GridDefinition, query: GridQuery, auth: AuthContext, scope?: WhereOptions) {

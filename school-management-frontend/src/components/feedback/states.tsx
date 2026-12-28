@@ -36,9 +36,9 @@ const tones: Record<Tone, string> = {
   neutral: "border-border bg-muted text-secondary-foreground",
 };
 const toneOf: Record<string, Tone> = {
-  active: "success", approved: "success", paid: "success", present: "success", published: "success", completed: "success", trial: "info", graded: "success", processed: "success",
-  pending: "warning", invited: "warning", partially_paid: "warning", late: "warning", returned: "warning", half_day: "warning", submitted: "info", leave: "info",
-  suspended: "danger", rejected: "danger", overdue: "danger", absent: "danger", expired: "danger", failed: "danger",
+  active: "success", approved: "success", paid: "success", present: "success", published: "success", completed: "success", trial: "info", graded: "success", processed: "success", pass: "success", available: "success", returned: "warning",
+  pending: "warning", invited: "warning", partially_paid: "warning", marks_entry: "warning", late: "warning", half_day: "warning", submitted: "info", leave: "info", issued: "info", maintenance: "warning", event: "info", academic: "info", holiday: "warning",
+  suspended: "danger", rejected: "danger", overdue: "danger", absent: "danger", expired: "danger", failed: "danger", fail: "danger", lost: "danger", damaged: "danger", urgent: "danger",
 };
 export const StatusBadge = ({ status, label }: { status: string; label?: string }) => (
   <span className={cn("inline-flex h-5 items-center rounded-full border px-2 text-xs font-medium whitespace-nowrap", tones[toneOf[status] ?? "neutral"])}>{label ?? humanize(status)}</span>

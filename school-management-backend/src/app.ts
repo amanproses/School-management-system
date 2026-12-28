@@ -7,9 +7,14 @@ import { env } from './config/env.ts';
 import { logger } from './config/logger.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { academicRoutes } from './modules/academics/academics.routes.ts';
+import { announcementRoutes } from './modules/announcements/announcements.routes.ts';
 import { attendanceRoutes } from './modules/attendance/attendance.routes.ts';
 import { homeworkRoutes } from './modules/homework/homework.routes.ts';
+import { libraryRoutes } from './modules/library/library.routes.ts';
+import { notificationRoutes } from './modules/notifications/notifications.routes.ts';
+import { reportRoutes } from './modules/reports/reports.routes.ts';
 import { timetableRoutes } from './modules/timetable/timetable.routes.ts';
+import { transportRoutes } from './modules/transport/transport.routes.ts';
 import { admissionRoutes } from './modules/admissions/admissions.routes.ts';
 import { auditRoutes } from './modules/audit/audit.routes.ts';
 import { authRoutes } from './modules/auth/auth.routes.ts';
@@ -30,7 +35,7 @@ import { studentRoutes } from './modules/students/students.routes.ts';
 import { userRoutes } from './modules/users/users.routes.ts';
 import type { ApiRouter } from './shared/http/router.ts';
 
-const modules: ApiRouter[] = [healthRoutes, authRoutes, userRoutes, roleRoutes, auditRoutes, gridViewRoutes, fileRoutes, registrationRoutes, platformRoutes, schoolRoutes, academicRoutes, feeSetupRoutes, employeeRoutes, leaveRoutes, studentRoutes, parentRoutes, admissionRoutes, attendanceRoutes, timetableRoutes, homeworkRoutes, feeRoutes, examRoutes];
+const modules: ApiRouter[] = [healthRoutes, authRoutes, userRoutes, roleRoutes, auditRoutes, gridViewRoutes, fileRoutes, registrationRoutes, platformRoutes, schoolRoutes, academicRoutes, feeSetupRoutes, employeeRoutes, leaveRoutes, studentRoutes, parentRoutes, admissionRoutes, attendanceRoutes, timetableRoutes, homeworkRoutes, feeRoutes, examRoutes, libraryRoutes, transportRoutes, announcementRoutes, notificationRoutes, reportRoutes];
 
 export function createApp() {
   const app = express();

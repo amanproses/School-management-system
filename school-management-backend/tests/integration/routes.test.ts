@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AcademicSession, Department, Designation, Employee, EmployeeDocument, EmployeeLeave, ExaminationClass, Examination, ExamPaper, ExamType, FeeCategory, FeeDiscount, FeeInvoice, FeeStructure, GradeScale, MarkSheet, Payment, Refund, ReportCard, LeaveType, Parent, Room, SchoolClass, Section, StoredFile, Student, StudentAdmission, StudentDocument, StudentParent, Subject, StudentAttendance, StudentEnrollment, StudentMark, TeacherAssignment, TimetableEntry, TimetablePeriod, Homework, HomeworkSubmission, User } from '../../src/database/models/index.ts';
+import { AcademicSession, Announcement, Book, BookCategory, BookCopy, BookIssue, Department, Designation, Driver, Employee, EmployeeDocument, EmployeeLeave, ExaminationClass, Examination, ExamPaper, ExamType, FeeCategory, FeeDiscount, FeeInvoice, FeeStructure, GradeScale, MarkSheet, Notification, Payment, Refund, ReportCard, LeaveType, Parent, Room, SchoolClass, Section, StoredFile, Student, StudentAdmission, StudentDocument, StudentParent, StudentTransport, Subject, StudentAttendance, StudentEnrollment, StudentMark, TeacherAssignment, TimetableEntry, TimetablePeriod, TransportRoute, TransportStop, Homework, HomeworkSubmission, User, Vehicle } from '../../src/database/models/index.ts';
 import { runAsSchool } from '../../src/shared/context.ts';
 import { routeRegistry, type RouteInfo } from '../../src/shared/http/router.ts';
 import { roleTemplates } from '../../src/shared/rbac/role-templates.ts';
@@ -50,6 +50,9 @@ Object.assign(bodies, {
   'put /homework/:id/submission': () => ({ answer: 'Mine' }),
   'post /homework/submissions/:id/review': () => ({ status: 'returned', feedback: 'Again' }),
   'post /leave/:id/review': () => ({ status: 'approved' }),
+  'post /library/books/:id/copies': () => ({ count: 1 }),
+  'patch /library/copies/:id': () => ({ status: 'damaged' }),
+  'post /library/issues/:id/return': () => ({}),
 });
 const key = (r: RouteInfo) => `${r.method} ${r.path}`;
 const prefixOf = (path: string) => path.split('/:')[0]!;
@@ -119,6 +122,23 @@ beforeAll(async () => {
       '/exams': exam.id, '/exams/types': type.id, '/exams/grade-scales': scale.id, '/exams/students': studentId,
       '/exams/sheets': (await MarkSheet.create({ examinationId: exam.id, paperId: paper.id, sessionId, sectionId, subjectId })).id, '/exams/marks': (await StudentMark.create({ paperId: paper.id, studentId, marks: '50' })).id,
       '/exams/report-cards': (await ReportCard.create({ examinationId: exam.id, studentId, classId, sectionId, version: 1, total: '50', maxTotal: '100', percentage: '50', grade: 'A', result: 'pass', content: { exam: 'Secret Exam', session: 'S', student: 'Secret Person', admissionNumber: 'A1', className: 'C', section: 'A', rollNumber: null, lines: [] } })).id,
+    });
+    const bookCat = await BookCategory.create({ name: 'Secret Category' });
+    const book = await Book.create({ categoryId: bookCat.id, title: 'Secret Book', author: 'Secret Author', totalCopies: 1, availableCopies: 0 });
+    const copy = await BookCopy.create({ bookId: book.id, accessionNumber: 'SECRETACC', status: 'issued' });
+    const bookIssue = await BookIssue.create({ copyId: copy.id, bookId: book.id, studentId, issuedBy: user.id, issuedOn: '2026-04-02', dueOn: '2026-04-16' });
+    const vehicle = await Vehicle.create({ registrationNumber: 'SECRETBUS', capacity: 20 });
+    const driver = await Driver.create({ name: 'Secret Driver', phone: '+91 9000000010', licenseNumber: 'SECRETDL' });
+    const route = await TransportRoute.create({ name: 'Secret Route', vehicleId: vehicle.id, driverId: driver.id, monthlyFee: '100.00' });
+    const stop = await TransportStop.create({ routeId: route.id, name: 'Secret Stop' });
+    const assignment = await StudentTransport.create({ studentId, sessionId, routeId: route.id, stopId: stop.id, startsOn: '2026-04-01' });
+    const announcement = await Announcement.create({ title: 'Secret Notice', body: 'Hidden', createdBy: user.id, status: 'published', publishedAt: new Date() });
+    const notification = await Notification.create({ userId: user.id, title: 'Secret Ping', body: 'Hidden' });
+    Object.assign(idsOfA, {
+      '/library/categories': bookCat.id, '/library/books': book.id, '/library/copies': copy.id, '/library/issues': bookIssue.id,
+      '/transport/vehicles': vehicle.id, '/transport/drivers': driver.id, '/transport/routes': route.id, '/transport/stops': stop.id,
+      '/transport/assignments': assignment.id, '/transport/students': studentId,
+      '/announcements': announcement.id, '/notifications': notification.id,
     });
   });
   await runAsSchool(b.id, async () => {

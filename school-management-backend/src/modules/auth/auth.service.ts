@@ -60,12 +60,12 @@ export async function login(email: string, password: string, client: Client) {
   await assertSchoolActive(user);
   return inTransaction(async () => {
     await LoginAttempt.create({ email, ip: client.ip, succeeded: true });
-    const session = await issue(user.id, uuid(), client);
+    // Update the user row before inserting into refresh_tokens to avoid S->X FK lock upgrade deadlocks on concurrent sign-ins.
     await inUserScope(user, async () => {
       await user.update({ lastLoginAt: new Date() });
       await audit({ action: 'auth.login', entityType: 'user', entityId: user.id, actor: { userId: user.id, name: user.name } });
     });
-    return session;
+    return issue(user.id, uuid(), client);
   });
 }
 

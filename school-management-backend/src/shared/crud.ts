@@ -4,7 +4,7 @@ import { inTransaction } from '../database/connection.ts';
 import { audit } from './audit.ts';
 import { found } from './errors.ts';
 import { gridRoutes } from './grid/export.ts';
-import type { GridDefinition } from './grid/grid.ts';
+import { pick, visibleFields, type GridDefinition } from './grid/grid.ts';
 import { idParams, type ApiRouter } from './http/router.ts';
 import type { Permission } from './rbac/catalogue.ts';
 
@@ -28,7 +28,13 @@ export function crudRoutes<S extends z.ZodObject>(r: ApiRouter, { path, entity, 
   const edit = { access: 'school', permission: manage } as const;
 
   gridRoutes(r, path, grid, { access: 'school', permission: view });
-  r.get(`${path}/:id`, { access: 'school', permission: view, params: idParams }, ({ params }) => get(params.id));
+  r.get(`${path}/:id`, { access: 'school', permission: view, params: idParams }, async ({ auth, params }) => {
+    const row = found(await model.findOne({ where: { id: params.id } as WhereOptions, include: grid.include }), label);
+    const data = plain(row);
+    const allowed = new Set(visibleFields(grid, auth));
+    const joined = Object.entries(grid.fields).filter(([k, f]) => allowed.has(k) && f.path?.includes('.')).map(([k, f]) => [k, pick(data, f.path!)]);
+    return { ...data, ...Object.fromEntries(joined) };
+  });
   r.post(path, { ...edit, body: schema, status: 201 }, ({ body }) =>
     inTransaction(async () => {
       const values = body as z.output<S>;

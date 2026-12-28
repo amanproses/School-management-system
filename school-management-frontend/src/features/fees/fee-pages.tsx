@@ -7,13 +7,13 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { CommonDataGrid } from "@/components/data-grid/common-data-grid";
 import type { GridConfig, GridRow } from "@/components/data-grid/types";
-import { FormSkeleton } from "@/components/feedback/loaders";
-import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
+import { EmptyState, StatusBadge } from "@/components/feedback/states";
 import { LookupField } from "@/components/forms/lookup-field";
 import { FormSheet, formSchema } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChildTabs } from "@/features/records/child-tabs";
 import { asOptions, sessionField, studentLookup } from "@/features/records/people-fields";
 import { ResourcePage, type Resource } from "@/features/resources/resource-page";
 import { amountText, choice, optionalText, requiredDate, requiredText } from "@/features/resources/schemas";
@@ -36,13 +36,6 @@ export function CollectPage() {
     </>
   );
 }
-function PortalFees() {
-  const { data, error, refetch } = useQuery({ queryKey: ["grid", "/students", "own"], queryFn: async () => (await api.page<{ id: string; fullName: string }>("/students?pageSize=100")).rows });
-  if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
-  if (!data) return <FormSkeleton rows={4} />;
-  if (!data.length) return <EmptyState title="No student is linked to your account" description="Ask the school office to link your child." />;
-  return data.length === 1 ? <StudentAccount studentId={data[0]!.id} title={data[0]!.fullName} /> : <Tabs defaultValue={data[0]!.id}><TabsList className="max-w-full justify-start overflow-x-auto">{data.map((s) => <TabsTrigger key={s.id} value={s.id}>{s.fullName}</TabsTrigger>)}</TabsList>{data.map((s) => <TabsContent key={s.id} value={s.id}><StudentAccount studentId={s.id} title={s.fullName} /></TabsContent>)}</Tabs>;
-}
 const generateSchema = formSchema(z.object({ structureId: choice("a fee structure") }));
 const chargeSchema = formSchema(z.object({ studentId: choice("a student"), title: requiredText("a title", 160), categoryId: choice("a category"), amount: amountText, dueOn: requiredDate }));
 export function InvoicesPage() {
@@ -57,7 +50,7 @@ export function InvoicesPage() {
     ],
   }), []);
   const close = () => setOpen(undefined);
-  if (user.userType !== "staff") return <><PageHeader title="Fees" description="What is due and what was paid" /><PortalFees /></>;
+  if (user.userType !== "staff") return <><PageHeader title="Fees" description="What is due and what was paid" /><ChildTabs>{(s) => <StudentAccount studentId={s.id} title={s.fullName} />}</ChildTabs></>;
   return (
     <>
       <PageHeader title="Fees and invoices" description="Every amount billed to students" actions={can("fee.create") && <><Button size="sm" variant="outline" onClick={() => setOpen("charge")}><Plus /> Add charge</Button><Button size="sm" onClick={() => setOpen("generate")}><FileStack /> Create invoices</Button></>} />

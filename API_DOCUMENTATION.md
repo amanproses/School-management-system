@@ -81,6 +81,19 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | POST | `/admissions/:id/enrol` | `admission.approve` |
 | POST | `/admissions/:id/documents` | `admission.create` or `admission.update` |
 
+### announcements
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/announcements` | `announcement.view` |
+| GET | `/announcements/export` | `announcement.view` |
+| GET | `/announcements/:id` | `announcement.view` |
+| POST | `/announcements` | `announcement.manage` |
+| PATCH | `/announcements/:id` | `announcement.manage` |
+| POST | `/announcements/:id/publish` | `announcement.manage` |
+| POST | `/announcements/:id/archive` | `announcement.manage` |
+| DELETE | `/announcements/:id` | `announcement.manage` |
+
 ### attendance
 
 | Method | Path | Access |
@@ -283,6 +296,43 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | POST | `/leave/:id/review` | `leave.approve` |
 | POST | `/leave/:id/cancel` | `leave.apply` |
 
+### library
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/library/categories` | `library.view` |
+| GET | `/library/categories/export` | `library.view` |
+| GET | `/library/categories/:id` | `library.view` |
+| POST | `/library/categories` | `library.manage` |
+| PATCH | `/library/categories/:id` | `library.manage` |
+| DELETE | `/library/categories/:id` | `library.manage` |
+| GET | `/library/books` | `library.view` |
+| GET | `/library/books/export` | `library.view` |
+| POST | `/library/books` | `library.manage` |
+| GET | `/library/books/:id` | `library.view` |
+| PATCH | `/library/books/:id` | `library.manage` |
+| DELETE | `/library/books/:id` | `library.manage` |
+| POST | `/library/books/:id/copies` | `library.manage` |
+| GET | `/library/copies` | `library.view` |
+| GET | `/library/copies/export` | `library.view` |
+| PATCH | `/library/copies/:id` | `library.manage` |
+| GET | `/library/borrowers` | `library.issue` |
+| GET | `/library/issues` | `library.view` |
+| GET | `/library/issues/export` | `library.view` |
+| GET | `/library/issues/:id` | `library.view` |
+| POST | `/library/issues` | `library.issue` |
+| POST | `/library/issues/:id/return` | `library.issue` |
+| POST | `/library/issues/:id/pay-fine` | `library.issue` |
+
+### notifications
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/notifications` | school-member |
+| POST | `/notifications/read-all` | school-member |
+| POST | `/notifications/:id/read` | school-member |
+| DELETE | `/notifications/:id` | school-member |
+
 ### parents
 
 | Method | Path | Access |
@@ -335,6 +385,16 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 |---|---|---|
 | GET | `/registrations/info` | public |
 | POST | `/registrations` | public |
+
+### reports
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/reports/overview` | school-member |
+| GET | `/reports/academic` | `reports.view` |
+| GET | `/reports/financial` | `reports.financial` |
+| GET | `/reports/administrative` | `reports.administrative` |
+| GET | `/reports/export` | `reports.export` |
 
 ### roles
 
@@ -392,6 +452,42 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | POST | `/timetable/entries` | `timetable.manage` |
 | PATCH | `/timetable/entries/:id` | `timetable.manage` |
 | DELETE | `/timetable/entries/:id` | `timetable.manage` |
+
+### transport
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/transport/vehicles` | `transport.view` |
+| GET | `/transport/vehicles/export` | `transport.view` |
+| GET | `/transport/vehicles/:id` | `transport.view` |
+| POST | `/transport/vehicles` | `transport.manage` |
+| PATCH | `/transport/vehicles/:id` | `transport.manage` |
+| DELETE | `/transport/vehicles/:id` | `transport.manage` |
+| GET | `/transport/drivers` | `transport.view` |
+| GET | `/transport/drivers/export` | `transport.view` |
+| GET | `/transport/drivers/:id` | `transport.view` |
+| POST | `/transport/drivers` | `transport.manage` |
+| PATCH | `/transport/drivers/:id` | `transport.manage` |
+| DELETE | `/transport/drivers/:id` | `transport.manage` |
+| GET | `/transport/routes` | `transport.view` |
+| GET | `/transport/routes/export` | `transport.view` |
+| GET | `/transport/routes/:id` | `transport.view` |
+| POST | `/transport/routes` | `transport.manage` |
+| PATCH | `/transport/routes/:id` | `transport.manage` |
+| DELETE | `/transport/routes/:id` | `transport.manage` |
+| GET | `/transport/routes/:id/detail` | `transport.view` |
+| GET | `/transport/stops` | `transport.view` |
+| GET | `/transport/stops/export` | `transport.view` |
+| GET | `/transport/stops/:id` | `transport.view` |
+| POST | `/transport/stops` | `transport.manage` |
+| PATCH | `/transport/stops/:id` | `transport.manage` |
+| DELETE | `/transport/stops/:id` | `transport.manage` |
+| GET | `/transport/students` | `transport.manage` |
+| GET | `/transport/students/:id` | `transport.view` |
+| GET | `/transport/assignments` | `transport.view` |
+| GET | `/transport/assignments/export` | `transport.view` |
+| POST | `/transport/assignments` | `transport.manage` |
+| DELETE | `/transport/assignments/:id` | `transport.manage` |
 
 ### users
 

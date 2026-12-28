@@ -10,6 +10,7 @@ import { seedDemoPeople } from './demo-people.ts';
 import { seedDemoClassroom } from './demo-classroom.ts';
 import { seedDemoExams } from './demo-exams.ts';
 import { seedDemoFees } from './demo-fees.ts';
+import { seedDemoOperations } from './demo-operations.ts';
 import { seedBase } from './base.ts';
 
 const schools = [
@@ -29,6 +30,7 @@ export async function seedDemo() {
       if (await inTransaction(() => runAsSchool(schoolId, seedDemoClassroom))) logger.info(`Added timetable, attendance and homework to ${details.name}`);
       if (await inTransaction(() => runAsSchool(schoolId, seedDemoFees))) logger.info(`Added invoices and payments to ${details.name}`);
       if (await inTransaction(() => runAsSchool(schoolId, seedDemoExams))) logger.info(`Added examinations and results to ${details.name}`);
+      if (await inTransaction(() => runAsSchool(schoolId, seedDemoOperations))) logger.info(`Added library, transport and announcements to ${details.name}`);
     };
     const existing = await School.findOne({ where: { code: details.code } });
     if (existing) {

@@ -11,12 +11,13 @@
 | 5 Onboarding | Done. Workflow 1 passes in the browser on desktop and mobile |
 | 6 Core school | Done. Workflows 2 and 3 pass in the browser on desktop and mobile |
 | 7a Attendance, timetable, homework | Done. Workflow 4 passes in the browser on desktop and mobile |
-| 7b Fees and payments | **Done.** Workflow 5 passes in the browser |
-| 7c Exams | **Next** (workflow 6) |
-| 8, 9 | Not started |
+| 7b Fees and payments | Done. Workflow 5 passes in the browser |
+| 7c Exams | Done. Workflow 6 passes in the browser on desktop and mobile |
+| 8 Library, transport, announcements, notifications, reports | Done. Workflows 7 and 8 pass in the browser on desktop and mobile |
+| 9 Test and optimize | Done. Production builds, lint, typecheck, unit, integration and E2E suites pass |
 | 10 Deployment | Skipped by decision of the owner, 2026-12-28 |
 
-Last full check: 312 backend tests, 24 frontend unit tests, 33 browser tests (1 more is skipped on mobile by design).
+Last full check: 415 backend tests (12 files), 24 frontend unit tests (3 files), 39 Playwright browser tests passed (1 more skipped on mobile by design), backend compiled build and frontend production build (`66/66` routes) pass with zero lint or type errors. API docs refreshed (`349` endpoints).
 
 ## Run it
 
@@ -57,5 +58,6 @@ Demo accounts: `<role>@greenfield.test` and `<role>@riverside.test`, for example
 - "Today" is the UTC date. Between 00:00 and 05:30 in India it is still the previous day.
 - Browser tests leave their schools, roles and users in the development database.
 - PDF exports use DejaVu Sans, which has no Devanagari glyphs.
-- Not run yet: compiled backend (`npm start`), S3 storage, SMTP delivery, `db:rollback`.
+- Not run yet: S3 storage, SMTP delivery, `db:rollback`.
+- Compiled backend (`npm run build`) and production frontend (`npm run build` / `npm start`) both verified locally.
 - ESLint 10 is newer than the range `eslint-plugin-react` declares. npm warns about it.

@@ -1,4 +1,4 @@
-import { BadgePercent, BookOpen, BookUser, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarOff, ClipboardCheck, ClipboardList, Clock, CreditCard, DoorOpen, FileText, GraduationCap, HandCoins, HeartHandshake, IdCard, Inbox, LayoutDashboard, Layers, NotebookPen, Presentation, ReceiptText, School, Settings, ShieldCheck, Tags, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Award, BadgePercent, BarChart3, BookMarked, BookOpen, BookUser, Briefcase, Building2, Bus, CalendarCheck, CalendarDays, CalendarOff, CalendarRange, ClipboardCheck, ClipboardList, Clock, CreditCard, DoorOpen, FileText, GraduationCap, HandCoins, HeartHandshake, IdCard, Inbox, LayoutDashboard, Layers, Library, Megaphone, NotebookPen, PenLine, Presentation, ReceiptText, Route, School, Settings, ShieldCheck, SlidersHorizontal, Tags, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 
 export interface NavItem { label: string; href: string; icon: LucideIcon; permission?: string | readonly string[] }
 export interface NavGroup { label?: string; items: NavItem[] }
@@ -27,6 +27,15 @@ export const schoolNavigation: NavGroup[] = [
     ],
   },
   {
+    label: "Examinations",
+    items: [
+      { label: "Examinations", href: "/app/exams", icon: CalendarRange, permission: "exam.view" },
+      { label: "Marks", href: "/app/exams/marks", icon: PenLine, permission: ["exam.marks.enter", "exam.view_all"] },
+      { label: "Results", href: "/app/exams/results", icon: Award, permission: "exam.view" },
+      { label: "Exam settings", href: "/app/exams/setup", icon: SlidersHorizontal, permission: "exam.create" },
+    ],
+  },
+  {
     label: "Academics",
     items: [
       { label: "Sessions", href: "/app/academics/sessions", icon: CalendarDays, permission: "academic.view" },
@@ -45,6 +54,17 @@ export const schoolNavigation: NavGroup[] = [
       { label: "Discounts", href: "/app/fees/discounts", icon: BadgePercent, permission: "fee.discount" },
       { label: "Fee categories", href: "/app/fees/categories", icon: Tags, permission: "fee.create" },
       { label: "Fee structures", href: "/app/fees/structures", icon: Wallet, permission: ["fee.create", "fee.collect"] },
+    ],
+  },
+  {
+    label: "Campus",
+    items: [
+      { label: "Library", href: "/app/library", icon: Library, permission: "library.view" },
+      { label: "Issued books", href: "/app/library/issues", icon: BookMarked, permission: ["library.issue", "library.view"] },
+      { label: "Transport", href: "/app/transport", icon: Bus, permission: "transport.view" },
+      { label: "Routes & stops", href: "/app/transport/routes", icon: Route, permission: "transport.manage" },
+      { label: "Announcements", href: "/app/announcements", icon: Megaphone, permission: "announcement.view" },
+      { label: "Reports", href: "/app/reports", icon: BarChart3, permission: ["reports.view", "reports.financial", "reports.administrative"] },
     ],
   },
   {

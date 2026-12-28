@@ -15,6 +15,7 @@ import { humanize, initials } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { platformNavigation, schoolNavigation, visibleNavigation } from "./navigation";
+import { NotificationBell } from "./notification-bell";
 
 const KEY = "sms.sidebar";
 const listeners = new Set<() => void>();
@@ -130,6 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu /></Button>
           <Button variant="ghost" size="icon" className="hidden md:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}><PanelLeft /></Button>
           <Breadcrumbs />
+          <NotificationBell />
           <ProfileMenu />
         </header>
         <motion.main id="content" tabIndex={-1} key={pathname} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }} className="min-w-0 flex-1 p-3 outline-none md:p-5">
