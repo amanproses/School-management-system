@@ -246,7 +246,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile Navigation Drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 gap-0 border-sidebar-border bg-sidebar p-0">
+        <SheetContent className="w-72 gap-0 border-sidebar-border bg-sidebar p-0">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <Brand />
           <NavLinks onNavigate={() => setMobileOpen(false)} layoutPrefix="mobile" />

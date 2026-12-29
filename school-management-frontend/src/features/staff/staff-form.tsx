@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { FormSheet, formSchema, RecordForm, type FieldGroup, type FormField, type Values } from "@/components/forms/record-form";
+import { FormModal, formSchema, RecordForm, type FieldGroup, type FormField, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { addressFields, addressShape, personFields, personShape } from "@/features/records/people-fields";
 import { emailText, optionalAmount, optionalChoice, optionalEmail, optionalInt, optionalText, phoneText, requiredDate } from "@/features/resources/schemas";
@@ -73,9 +73,9 @@ export function NewStaffPage() {
     </>
   );
 }
-export function EditStaffSheet({ employee, onClose, onDone }: { employee: Values; onClose: () => void; onDone: () => Promise<unknown> }) {
+export function EditStaffModal({ employee, onClose, onDone }: { employee: Values; onClose: () => void; onDone: () => Promise<unknown> }) {
   const groups = useGroups(false);
   const pay = useSession().can("employee.salary.view");
   const schema = useMemo(() => formSchema(z.object({ ...shape, ...(pay ? { salary: optionalAmount } : {}) })), [pay]);
-  return <FormSheet wide title="Edit staff" description={String(employee.fullName)} groups={groups} schema={schema} record={{ ...employee, qualifications: (employee.qualifications as Qualification[]).map(formatQualification).join("\n") }} submitLabel="Save changes" onClose={onClose} onSubmit={async (v) => { await api.patch(`/employees/${String(employee.id)}`, v); toast.success("Changes saved"); await onDone(); }} />;
+  return <FormModal size="lg" title="Edit staff" description={String(employee.fullName)} groups={groups} schema={schema} record={{ ...employee, qualifications: (employee.qualifications as Qualification[]).map(formatQualification).join("\n") }} submitLabel="Save changes" onClose={onClose} onSubmit={async (v) => { await api.patch(`/employees/${String(employee.id)}`, v); toast.success("Changes saved"); await onDone(); }} />;
 }

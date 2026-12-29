@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { LoadingButton, PageSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
 import { nativeProps } from "@/components/forms/fields";
-import { FormSheet, formSchema } from "@/components/forms/record-form";
+import { FormModal, formSchema } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,9 +37,9 @@ export function SheetsPage() {
 }
 const marksInput = (max: number) => nativeProps({ input: "number", min: 0, max });
 const returnSchema = formSchema(z.object({ note: requiredText("what should change", 500) }));
-export function CorrectionSheet({ markId, title, max, value, onClose, onDone }: { markId: string; title: string; max: string; value: { status: MarkStatus; marks: string | null; remark: string | null }; onClose: () => void; onDone: () => Promise<unknown> }) {
+export function CorrectionModal({ markId, title, max, value, onClose, onDone }: { markId: string; title: string; max: string; value: { status: MarkStatus; marks: string | null; remark: string | null }; onClose: () => void; onDone: () => Promise<unknown> }) {
   const schema = useMemo(() => formSchema(z.object({ status: z.string().min(1, "Choose"), marks: z.union([z.literal(""), markText]), remark: optionalText(255), reason: reasonText }).refine((v) => v.status !== "present" || (v.marks !== "" && Number(v.marks) <= Number(max)), { path: ["marks"], message: `Enter marks up to ${Number(max)}` })), [max]);
-  return <FormSheet title="Correct marks" description={title} schema={schema} submitLabel="Save correction" onClose={onClose} defaults={{ status: value.status, marks: value.marks === null ? "" : String(Number(value.marks)), remark: value.remark }}
+  return <FormModal title="Correct marks" description={title} schema={schema} submitLabel="Save correction" onClose={onClose} defaults={{ status: value.status, marks: value.marks === null ? "" : String(Number(value.marks)), remark: value.remark }}
     groups={[{ fields: [{ name: "status", label: "Student was", kind: "select", options: asOptions(["present", "absent", "exempt"]), required: true }, { name: "marks", label: `Marks out of ${Number(max)}`, required: true, max: Number(max), showIf: (v) => v.status === "present" }, { name: "remark", label: "Remark" }, { name: "reason", label: "Reason", kind: "multiline", required: true, hint: "Kept in the history. The student gets a new version of the report card." }] }]}
     onSubmit={async (v) => { await api.post(`/exams/marks/${markId}/correct`, v.status === "present" ? v : { ...v, marks: null }); toast.success("Marks corrected"); await onDone(); }} />;
 }
@@ -110,8 +110,8 @@ export function MarkSheetPage({ id }: { id: string }) {
       </Panel>
       {open === "submit" && <ConfirmDialog open onOpenChange={(o) => !o && close()} title="Submit for review?" description={done < s.rows.length ? `${s.rows.length - done} students have no marks yet. Enter marks for everyone first.` : "You cannot change the marks after this, unless the sheet is returned to you."} confirmLabel="Submit" onConfirm={async () => { close(); await save(true); }} />}
       {open === "approve" && <ConfirmDialog open onOpenChange={(o) => !o && close()} title="Approve these marks?" description="Results can be published once every sheet of the examination is approved." confirmLabel="Approve" onConfirm={() => review("approved")} />}
-      {open === "return" && <FormSheet title="Return for changes" description="The teacher can change the marks and submit them again." groups={[{ fields: [{ name: "note", label: "What should change", kind: "multiline", required: true }] }]} schema={returnSchema} submitLabel="Return sheet" onClose={close} onSubmit={(v) => review("returned", v.note)} />}
-      {typeof open === "object" && <CorrectionSheet markId={open.markId!} title={`${open.fullName}, ${s.subjectName}`} max={s.maxMarks} value={{ status: open.status!, marks: open.marks, remark: open.remark }} onClose={close} onDone={refresh} />}
+      {open === "return" && <FormModal title="Return for changes" description="The teacher can change the marks and submit them again." groups={[{ fields: [{ name: "note", label: "What should change", kind: "multiline", required: true }] }]} schema={returnSchema} submitLabel="Return sheet" onClose={close} onSubmit={(v) => review("returned", v.note)} />}
+      {typeof open === "object" && <CorrectionModal markId={open.markId!} title={`${open.fullName}, ${s.subjectName}`} max={s.maxMarks} value={{ status: open.status!, marks: open.marks, remark: open.remark }} onClose={close} onDone={refresh} />}
     </>
   );
 }

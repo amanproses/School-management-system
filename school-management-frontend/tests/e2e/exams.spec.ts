@@ -98,6 +98,8 @@ test("an examination is scheduled, marked, approved, published, corrected, and s
   await fix.getByRole("textbox", { name: "Reason" }).fill("Recounted answer sheet");
   await fix.getByRole("button", { name: "Save correction" }).click();
   await expect(page.getByText("Marks corrected")).toBeVisible();
+  // The form still holds the same text until it has closed.
+  await expect(fix).toHaveCount(0);
   await expect(page.getByText("Recounted answer sheet")).toBeVisible();
   await expect(page.getByText("Version 2")).toBeVisible();
 

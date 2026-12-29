@@ -3,7 +3,7 @@ import { useState } from "react";
 import { CommonDataGrid } from "@/components/data-grid/common-data-grid";
 import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { PageHeader } from "@/components/layout/page";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Modal, ModalBody, ModalClose, ModalFooter } from "@/components/ui/modal";
 import { formatDateTime, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
@@ -31,18 +31,18 @@ export function AuditPage({ endpoint = "/audit-logs" }: { endpoint?: "/audit-log
     <>
       <PageHeader title="Audit log" description="Sensitive changes, who made them and when" />
       <CommonDataGrid config={config} />
-      <Dialog open={Boolean(entry)} onOpenChange={(o) => !o && setEntry(undefined)}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader><DialogTitle>{entry?.action}</DialogTitle><DialogDescription>{entry && `${entry.userName}, ${formatDateTime(entry.createdAt, school?.locale, school?.timezone)}`}</DialogDescription></DialogHeader>
-          {entry?.summary && <p>{entry.summary}</p>}
+      {entry && <Modal title={entry.action} description={`${entry.userName}, ${formatDateTime(entry.createdAt, school?.locale, school?.timezone)}`} onClose={() => setEntry(undefined)}>
+        <ModalBody className="space-y-4">
+          {entry.summary && <p>{entry.summary}</p>}
           {keys.length ? (
             <table className="w-full table-fixed text-left text-sm">
               <thead className="text-xs text-secondary-foreground"><tr><th className="py-1.5 font-medium">Field</th><th className="font-medium">Before</th><th className="font-medium">After</th></tr></thead>
               <tbody>{keys.map((k) => <tr key={k} className="border-t align-top"><td className="py-1.5 pr-2">{label(k)}</td><td className="pr-2 break-words text-muted-foreground">{show(entry?.before?.[k])}</td><td className="break-words">{show(entry?.after?.[k])}</td></tr>)}</tbody>
             </table>
           ) : <p className="text-muted-foreground">No field changes were recorded for this action.</p>}
-        </DialogContent>
-      </Dialog>
+        </ModalBody>
+        <ModalFooter><ModalClose /></ModalFooter>
+      </Modal>}
     </>
   );
 }

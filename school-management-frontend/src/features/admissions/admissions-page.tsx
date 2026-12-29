@@ -9,10 +9,10 @@ import { CommonDataGrid } from "@/components/data-grid/common-data-grid";
 import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { FormSkeleton } from "@/components/feedback/loaders";
 import { ErrorState, StatusBadge } from "@/components/feedback/states";
-import { FormSheet, formSchema, type FieldGroup, type Values } from "@/components/forms/record-form";
+import { FormModal, formSchema, type FieldGroup, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Modal, ModalBody, ModalClose, ModalFooter } from "@/components/ui/modal";
 import { DocumentsPanel, Facts, type DocumentRow } from "@/features/records/panels";
 import { addressFields, addressOf, addressShape, asOptions, classField, parentLookup, personFields, personShape, relations, sessionField } from "@/features/records/people-fields";
 import { choice, optionalChoice, optionalEmail, optionalText, phoneText, requiredText } from "@/features/resources/schemas";
@@ -34,7 +34,7 @@ const steps: Record<string, string> = { applied: "Mark as applied", under_review
 const noteSchema = (required: boolean) => formSchema(z.object({ note: required ? requiredText("a reason", 500) : optionalText(500) }));
 const enrolSchema = formSchema(z.object({ sectionId: choice("a section"), rollNumber: optionalText(20), admissionNumber: optionalText(30), parentId: optionalChoice }));
 
-function ApplicationSheet({ id, onClose }: { id: string; onClose: () => void }) {
+function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) {
   const client = useQueryClient();
   const { can } = useSession();
   const [open, setOpen] = useState<string>();
@@ -45,30 +45,28 @@ function ApplicationSheet({ id, onClose }: { id: string; onClose: () => void }) 
   const allowed = (a?.nextStatuses ?? []).filter((s) => can(decided(s) ? "admission.approve" : "admission.update"));
   const editable = a && can("admission.update") && !["enrolled", "withdrawn", "rejected"].includes(a.status);
   return (
-    <>
-      <Sheet open onOpenChange={(o) => !o && onClose()}>
-        <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
-          <SheetHeader className="border-b"><SheetTitle className="flex items-center gap-2">{a?.fullName ?? "Application"}{a && <StatusBadge status={a.status} />}</SheetTitle><SheetDescription>{a ? `${a.applicationNumber} · ${a.className} · ${a.sessionName}` : "Loading details"}</SheetDescription></SheetHeader>
-          {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !a ? <div className="p-4"><FormSkeleton rows={6} /></div> : (
-            <div className="space-y-4 overflow-y-auto pb-4 [&_dl]:sm:grid-cols-1">
-              <Facts items={[["Date of birth", formatDate(a.dateOfBirth)], ["Gender", a.gender && humanize(a.gender)], ["Guardian", `${a.guardianName} (${humanize(a.guardianRelation).toLowerCase()})`], ["Guardian phone", a.guardianPhone], ["Guardian email", a.guardianEmail], ["Address", addressOf(a)], ["Previous school", a.previousSchool], ["Notes", a.notes], ["Review note", a.reviewNote], ["Received", formatDateTime(a.createdAt)]]} />
-              <div className="flex flex-wrap gap-2 px-4">
-                {a.status === "approved" && can("admission.approve") && <Button size="sm" onClick={() => setOpen("enrol")}>Enrol student</Button>}
-                {allowed.map((s) => <Button key={s} size="sm" variant={s === "rejected" || s === "withdrawn" ? "destructive" : s === "approved" ? "default" : "outline"} onClick={() => setOpen(s)}>{steps[s]}</Button>)}
-                {editable && <Button size="sm" variant="outline" onClick={() => setOpen("edit")}>Edit details</Button>}
-                {a.studentId && can("student.view") && <Link href={`/app/students/${a.studentId}`} className={buttonVariants({ size: "sm" })}>Open student profile</Link>}
-              </div>
-              <div className="px-4"><DocumentsPanel documents={a.documents} category="student_document" canEdit={!a.studentId && can("admission.create")} onAdd={async (b) => { await api.post(`/admissions/${id}/documents`, b); await refresh(); }} onRemove={can("student.documents") ? async (d) => { await api.delete(`/students/documents/${d}`); await refresh(); } : undefined} /></div>
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
-      {a && open === "edit" && <FormSheet wide title="Edit application" description={a.applicationNumber} groups={groups} schema={editSchema} record={a} submitLabel="Save changes" onClose={close} onSubmit={async (v) => { await api.patch(`/admissions/${id}`, v); toast.success("Changes saved"); await refresh(); }} />}
-      {a && open && steps[open] && <FormSheet title={steps[open]} description={a.fullName} destructive={open === "rejected" || open === "withdrawn"} groups={[{ fields: [{ name: "note", label: open === "rejected" ? "Reason" : "Note", kind: "multiline", required: open === "rejected" }] }]} schema={noteSchema(open === "rejected")} submitLabel={steps[open]} onClose={close} onSubmit={async (v) => { await api.post(`/admissions/${id}/status`, { ...v, status: open }); toast.success("Application updated"); await refresh(); }} />}
-      {a && open === "enrol" && <FormSheet title="Enrol student" description={`Creates the student record for ${a.fullName}, with this application's documents and guardian.`} submitLabel="Enrol student" onClose={close} schema={enrolSchema}
+    <Modal size="lg" title={a?.fullName ?? "Application"} badge={a && <StatusBadge status={a.status} />} description={a ? `${a.applicationNumber} · ${a.className} · ${a.sessionName}` : "Loading details"} onClose={onClose}>
+      {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !a ? <ModalBody><FormSkeleton rows={6} /></ModalBody> : (
+        <>
+        <ModalBody className="space-y-4 px-0 pt-1">
+          <Facts items={[["Date of birth", formatDate(a.dateOfBirth)], ["Gender", a.gender && humanize(a.gender)], ["Guardian", `${a.guardianName} (${humanize(a.guardianRelation).toLowerCase()})`], ["Guardian phone", a.guardianPhone], ["Guardian email", a.guardianEmail], ["Address", addressOf(a)], ["Previous school", a.previousSchool], ["Notes", a.notes], ["Review note", a.reviewNote], ["Received", formatDateTime(a.createdAt)]]} />
+          <div className="px-4"><DocumentsPanel documents={a.documents} category="student_document" canEdit={!a.studentId && can("admission.create")} onAdd={async (b) => { await api.post(`/admissions/${id}/documents`, b); await refresh(); }} onRemove={can("student.documents") ? async (d) => { await api.delete(`/students/documents/${d}`); await refresh(); } : undefined} /></div>
+        </ModalBody>
+        <ModalFooter>
+          <ModalClose />
+          {editable && <Button variant="outline" onClick={() => setOpen("edit")}>Edit details</Button>}
+          {allowed.map((s) => <Button key={s} variant={s === "rejected" || s === "withdrawn" ? "destructive" : s === "approved" ? "default" : "outline"} onClick={() => setOpen(s)}>{steps[s]}</Button>)}
+          {a.status === "approved" && can("admission.approve") && <Button onClick={() => setOpen("enrol")}>Enrol student</Button>}
+          {a.studentId && can("student.view") && <Link href={`/app/students/${a.studentId}`} className={buttonVariants()}>Open student profile</Link>}
+        </ModalFooter>
+        </>
+      )}
+      {a && open === "edit" && <FormModal size="lg" title="Edit application" description={a.applicationNumber} groups={groups} schema={editSchema} record={a} submitLabel="Save changes" onClose={close} onSubmit={async (v) => { await api.patch(`/admissions/${id}`, v); toast.success("Changes saved"); await refresh(); }} />}
+      {a && open && steps[open] && <FormModal title={steps[open]} description={a.fullName} destructive={open === "rejected" || open === "withdrawn"} groups={[{ fields: [{ name: "note", label: open === "rejected" ? "Reason" : "Note", kind: "multiline", required: open === "rejected" }] }]} schema={noteSchema(open === "rejected")} submitLabel={steps[open]} onClose={close} onSubmit={async (v) => { await api.post(`/admissions/${id}/status`, { ...v, status: open }); toast.success("Application updated"); await refresh(); }} />}
+      {a && open === "enrol" && <FormModal title="Enrol student" description={`Creates the student record for ${a.fullName}, with this application's documents and guardian.`} submitLabel="Enrol student" onClose={close} schema={enrolSchema}
         groups={[{ fields: [{ name: "sectionId", label: `Section of ${a.className}`, required: true, source: { endpoint: `/academics/sections?filter=${encodeURIComponent(JSON.stringify({ op: "and", conditions: [{ field: "className", operator: "equals", value: a.className }] }))}` } }, { name: "rollNumber", label: "Roll number" }, { name: "admissionNumber", label: "Admission number", hint: "Leave empty to create one" }, ...(can("parent.view") ? [{ name: "parentId", label: "Existing parent record", lookup: parentLookup, hint: `Only if a brother or sister is already enrolled. Otherwise ${a.guardianName} is added.` }] : [])] }]}
         onSubmit={async (v) => { const s = await api.post<{ admissionNumber: string }>(`/admissions/${id}/enrol`, { ...v, admissionNumber: v.admissionNumber ?? undefined }); toast.success(`Enrolled as ${s.admissionNumber}`); await refresh(); }} />}
-    </>
+    </Modal>
   );
 }
 export function AdmissionsPage() {
@@ -83,7 +81,7 @@ export function AdmissionsPage() {
     <>
       <PageHeader title="Admissions" description="From first enquiry to enrolled student" actions={can("admission.create") && <Button size="sm" onClick={() => setOpen("new")}><Plus /> Add applicant</Button>} />
       <CommonDataGrid config={config} />
-      {open === "new" ? <FormSheet wide title="Add applicant" description="Only the name, class and guardian are needed to start." groups={createGroups} schema={createSchema} defaults={{ status: "enquiry" }} submitLabel="Add applicant" onClose={() => setOpen(undefined)} onSubmit={async (v) => { await api.post("/admissions", v); toast.success("Applicant added"); await client.invalidateQueries({ queryKey: ["grid", "/admissions"] }); }} /> : open && <ApplicationSheet id={open} onClose={() => setOpen(undefined)} />}
+      {open === "new" ? <FormModal size="lg" title="Add applicant" description="Only the name, class and guardian are needed to start." groups={createGroups} schema={createSchema} defaults={{ status: "enquiry" }} submitLabel="Add applicant" onClose={() => setOpen(undefined)} onSubmit={async (v) => { await api.post("/admissions", v); toast.success("Applicant added"); await client.invalidateQueries({ queryKey: ["grid", "/admissions"] }); }} /> : open && <ApplicationModal id={open} onClose={() => setOpen(undefined)} />}
     </>
   );
 }

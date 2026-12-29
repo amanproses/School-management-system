@@ -10,7 +10,7 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { PageSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
-import { FormSheet, formSchema, useOptions } from "@/components/forms/record-form";
+import { FormModal, formSchema, useOptions } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Facts, Panel } from "@/features/records/panels";
@@ -28,11 +28,11 @@ const order = { path: ["endsOn"], message: "Must not be before the first day" };
 const editSchema = formSchema(z.object(shape).refine(ordered, order));
 const createSchema = formSchema(z.object({ sessionId: choice("a session"), ...shape }).refine(ordered, order));
 
-function ExamSheet({ record, onClose }: { record?: Exam; onClose: () => void }) {
+function ExamModal({ record, onClose }: { record?: Exam; onClose: () => void }) {
   const client = useQueryClient();
   const router = useRouter();
   const classes = useOptions({ endpoint: "/academics/classes?sort=sortOrder:asc" });
-  return <FormSheet wide title={record ? "Edit examination" : "Add examination"} description={record ? record.name : "Families see it once you open it for marks."} schema={record ? editSchema : createSchema} record={record && { ...record, classIds: record.classes.map((c) => c.id) }} submitLabel={record ? "Save changes" : "Add examination"} onClose={onClose}
+  return <FormModal size="md" title={record ? "Edit examination" : "Add examination"} description={record ? record.name : "Families see it once you open it for marks."} schema={record ? editSchema : createSchema} record={record && { ...record, classIds: record.classes.map((c) => c.id) }} submitLabel={record ? "Save changes" : "Add examination"} onClose={onClose}
     groups={[{ fields: [{ name: "name", label: "Name", required: true, wide: true, placeholder: "Half-yearly Examination" }, ...(record ? [] : [sessionField]), { name: "examTypeId", label: "Type", required: true, source: { endpoint: "/exams/types" } }, { name: "gradeScaleId", label: "Grade scale", hint: "Leave empty for the default", source: { endpoint: "/exams/grade-scales" } }, { name: "startsOn", label: "First day", kind: "date", required: true }, { name: "endsOn", label: "Last day", kind: "date", required: true, min: (v) => v.startsOn as string }, { name: "classIds", label: "Classes", kind: "checkboxes", required: true, options: classes.data ?? [] }] }]}
     onSubmit={async (v) => {
       const saved = record ? await api.patch<{ id: string }>(`/exams/${record.id}`, v) : await api.post<{ id: string }>("/exams", v);
@@ -49,7 +49,7 @@ export function ExamsPage() {
     module: "examinations", title: "Examinations", endpoint: "/exams", defaultSort: "startsOn:desc", onRowOpen: (r) => router.push(`/app/exams/${r.id}`), empty: { title: "No examinations yet" },
     columns: [{ key: "name", header: "Name", type: "text", width: 260, pinned: "start" }, { key: "typeName", header: "Type", type: "text", width: 170 }, { key: "startsOn", header: "First day", type: "date", width: 130 }, { key: "endsOn", header: "Last day", type: "date", width: 130 }, { key: "status", header: "Status", type: "enum", width: 140, options: asOptions(["draft", "marks_entry", "published"]), render: (r) => <StatusBadge status={String(r.status)} /> }, { key: "sessionName", header: "Session", type: "text", width: 120 }],
   }), [router]);
-  return <><PageHeader title="Examinations" description={user.userType === "staff" ? "Papers, marks and results" : "Dates, times and papers"} actions={can("exam.create") && <Button size="sm" onClick={() => setOpen(true)}><Plus /> Add examination</Button>} /><CommonDataGrid config={config} />{open && <ExamSheet onClose={() => setOpen(false)} />}</>;
+  return <><PageHeader title="Examinations" description={user.userType === "staff" ? "Papers, marks and results" : "Dates, times and papers"} actions={can("exam.create") && <Button size="sm" onClick={() => setOpen(true)}><Plus /> Add examination</Button>} /><CommonDataGrid config={config} />{open && <ExamModal onClose={() => setOpen(false)} />}</>;
 }
 const clock = (t: string) => t.slice(0, 5);
 export function ExamDetail({ id }: { id: string }) {
@@ -85,7 +85,7 @@ export function ExamDetail({ id }: { id: string }) {
           );
         })}
       </div>
-      {open === "edit" && <ExamSheet record={e} onClose={close} />}
+      {open === "edit" && <ExamModal record={e} onClose={close} />}
       {open === "delete" && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Delete ${e.name}?`} description="The examination and its papers are removed." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/exams/${id}`); await client.invalidateQueries({ queryKey: ["grid", "/exams"] }); router.push("/app/exams"); }} />}
       {open === "open" && <ConfirmDialog open onOpenChange={(o) => !o && close()} title={e.status === "draft" ? "Open for marks?" : "Add missing sheets?"} description={e.status === "draft" ? "Teachers can enter marks, and families see the timetable. After this, subjects and maximum marks are fixed." : "Sections that got students since then get their mark sheets."} confirmLabel={e.status === "draft" ? "Open for marks" : "Add sheets"} onConfirm={async () => { const { sheets } = await api.post<{ sheets: number }>(`/exams/${id}/open`); toast.success(`${sheets} mark sheets created`); await refresh(); }} />}
       {open === "publish" && <ConfirmDialog open onOpenChange={(o) => !o && close()} title="Publish results?" description="Students and parents see their report cards at once. After this, marks change only through a correction with a reason." confirmLabel="Publish results" onConfirm={async () => { const { reportCards } = await api.post<{ reportCards: number }>(`/exams/${id}/publish`); toast.success(`${reportCards} report cards published`); await refresh(); }} />}

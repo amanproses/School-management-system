@@ -6,7 +6,7 @@ import { useController, useForm, useWatch, type Resolver } from "react-hook-form
 import type { z } from "zod";
 import { LoadingButton } from "@/components/feedback/loaders";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Modal, ModalBody, ModalFooter, ModalForm, useModalForm, type ModalSize } from "@/components/ui/modal";
 import { ApiError, api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -69,7 +69,7 @@ export function useOptions(source: Source | undefined) {
     queryFn: async () => (await api.page<Values & { id: string }>(`${source!.endpoint}${source!.endpoint.includes("?") ? "&" : "?"}pageSize=100`)).rows.map((r) => ({ value: r.id, label: source!.label?.(r) ?? String(r.name), row: r as Values })),
   });
 }
-function SourceSelect({ source, dependent, ...props }: { source: Source | undefined; dependent?: boolean } & Omit<Parameters<typeof SelectField>[0], "options">) {
+function SourceSelect({ source, dependent, suggest, ...props }: { source: Source | undefined; dependent?: boolean; /** Fills in a choice without counting it as a change by the user */ suggest: (value: string) => void } & Omit<Parameters<typeof SelectField>[0], "options">) {
   const { data, error } = useOptions(source);
   const { field } = useController({ control: props.control, name: props.name });
   const suggested = useRef(false);
@@ -79,8 +79,8 @@ function SourceSelect({ source, dependent, ...props }: { source: Source | undefi
     if (!data || !source?.preselect || suggested.current) return;
     suggested.current = true;
     const match = data.find((o) => source.preselect!(o.row));
-    if (!field.value && match) field.onChange(match.value);
-  }, [data, source, field, dependent]);
+    if (!field.value && match) suggest(match.value);
+  }, [data, source, field, dependent, suggest]);
   return <SelectField {...props} options={data ?? []} hint={error ? "The choices could not be loaded. Close and try again." : props.hint} disabled={props.disabled || !source} placeholder={data?.length === 0 ? "Nothing to choose yet" : (props.placeholder ?? "Select")} />;
 }
 
@@ -96,15 +96,21 @@ interface FormProps {
   onCancel: () => void;
   /** Maps a server field path to the form field that caused it */
   aliases?: Record<string, string>;
-  /** "sheet" fills a side panel and keeps the buttons in view */
-  layout: "sheet" | "page";
+  /** "modal" goes inside a Modal and keeps the buttons in view */
+  layout: "modal" | "page";
+  /** Width of the modal, which decides the number of columns */
+  size?: ModalSize;
+  /** Set when `children` hold unsaved input the form does not know about, such as files */
+  dirty?: boolean;
   children?: ReactNode;
 }
-export function RecordForm({ groups, schema, defaults = {}, record, submitLabel, destructive, onSubmit, onCancel, aliases = {}, layout, children }: FormProps) {
+/** Short forms get a small modal with one column. */
+export const sizeFor = (groups: FieldGroup[]): ModalSize => (groups.reduce((n, g) => n + g.fields.length, 0) > 3 ? "md" : "sm");
+export function RecordForm({ groups, schema, defaults = {}, record, submitLabel, destructive, onSubmit, onCancel, aliases = {}, layout, size = sizeFor(groups), dirty = false, children }: FormProps) {
   const heading = useId();
   const all = groups.flatMap((g) => g.fields);
   const base = zodResolver(schema as never) as unknown as Resolver<Values, unknown, Values>;
-  const { control, handleSubmit, setError, formState } = useForm<Values, unknown, Values>({
+  const { control, handleSubmit, setError, resetField, formState } = useForm<Values, unknown, Values>({
     mode: "onTouched",
     resolver: async (given, context, options) => {
       const result = await base(given, context, options);
@@ -113,6 +119,7 @@ export function RecordForm({ groups, schema, defaults = {}, record, submitLabel,
     },
     defaultValues: Object.fromEntries(all.map((f) => [f.name, record?.[f.name] ?? defaults[f.name] ?? (f.kind === "switch" ? false : f.kind === "checkboxes" || f.many ? [] : "")])),
   });
+  const close = useModalForm({ dirty: formState.isDirty || dirty, busy: formState.isSubmitting });
   const values = useWatch({ control }) as Values;
   const submit = handleSubmit(async (v) => {
     try {
@@ -130,40 +137,38 @@ export function RecordForm({ groups, schema, defaults = {}, record, submitLabel,
     if (f.lookup && f.many) return <MultiLookupField key={f.name} {...shared} lookup={f.lookup} />;
     if (f.lookup) return <LookupField key={f.name} {...shared} lookup={f.lookup} initialLabel={f.chosenLabel ?? (f.chosenFrom && (record?.[f.chosenFrom] as string | undefined))} disabled={disabled} />;
     if (f.kind === "checkboxes") return <CheckboxGroupField key={f.name} {...shared} options={f.options ?? []} />;
-    if (f.source) return <SourceSelect key={f.name} {...shared} source={typeof f.source === "function" ? f.source(values) : f.source} dependent={typeof f.source === "function"} placeholder={f.placeholder} disabled={disabled} />;
+    if (f.source) return <SourceSelect key={f.name} {...shared} source={typeof f.source === "function" ? f.source(values) : f.source} suggest={(value) => resetField(f.name, { defaultValue: value })} dependent={typeof f.source === "function"} placeholder={f.placeholder} disabled={disabled} />;
     if (f.kind === "select") return <SelectField key={f.name} {...shared} options={f.options ?? []} disabled={disabled} />;
     if (f.kind === "switch") return <SwitchField key={f.name} {...shared} className="sm:col-span-full" />;
     return <TextField key={f.name} {...shared} disabled={disabled} placeholder={f.placeholder} multiline={f.kind === "multiline"} type={f.kind === "multiline" ? undefined : (f.kind ?? "text")}
       limits={f.min !== undefined || f.max !== undefined ? { ...(limit(f.min, values) !== undefined ? { min: limit(f.min, values) } : {}), ...(limit(f.max, values) !== undefined ? { max: limit(f.max, values) } : {}) } : undefined} />;
   };
-  const buttons = <><Button type="button" variant="outline" onClick={onCancel}>Cancel</Button><LoadingButton type="submit" variant={destructive ? "destructive" : "default"} loading={formState.isSubmitting}>{submitLabel}</LoadingButton></>;
+  const buttons = <><Button type="button" variant="outline" onClick={close ?? onCancel}>Cancel</Button><LoadingButton type="submit" variant={destructive ? "destructive" : "default"} loading={formState.isSubmitting}>{submitLabel}</LoadingButton></>;
   const body = groups.map((g, i) => {
     const fields = g.fields.map(field);
     if (!fields.some(Boolean)) return null;
     return (
       <section key={g.title ?? i} aria-labelledby={g.title ? `${heading}-${i}` : undefined} className={cn(layout === "page" && "rounded-lg border bg-card p-4")}>
         {g.title && <h2 id={`${heading}-${i}`} className="mb-3 text-sm font-semibold">{g.title}</h2>}
-        <div className={cn("grid items-start gap-4", layout === "page" ? "sm:grid-cols-2 lg:grid-cols-3" : g.fields.length > 5 && "sm:grid-cols-2")}>{fields}</div>
+        <div className={cn("grid items-start gap-4", layout === "page" || size === "lg" ? "sm:grid-cols-2 lg:grid-cols-3" : size === "md" && g.fields.length > 1 && "sm:grid-cols-2")}>{fields}</div>
       </section>
     );
   });
   return <FormLimits schema={schema}>{layout === "page" ? (
     <form onSubmit={(e) => void submit(e)} noValidate className="max-w-4xl space-y-4">{children}{body}<div className="flex justify-end gap-2">{buttons}</div></form>
   ) : (
-    <form onSubmit={(e) => void submit(e)} noValidate className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 space-y-6 overflow-y-auto p-4">{body}{children}</div>
-      <SheetFooter className="flex-row justify-end border-t bg-muted/40">{buttons}</SheetFooter>
-    </form>
+    <ModalForm onSubmit={(e) => void submit(e)}>
+      <ModalBody className="space-y-6">{body}{children}</ModalBody>
+      <ModalFooter>{buttons}</ModalFooter>
+    </ModalForm>
   )}</FormLimits>;
 }
-/** A form in a side panel. It closes itself once the change is saved. */
-export function FormSheet({ title, description, onClose, onSubmit, wide, ...form }: Omit<FormProps, "layout" | "onCancel"> & { title: string; description: string; onClose: () => void; wide?: boolean }) {
+/** A form in a modal. It closes itself once the change is saved. */
+export function FormModal({ title, description, onClose, onSubmit, size, ...form }: Omit<FormProps, "layout" | "onCancel"> & { title: string; description: string; onClose: () => void }) {
+  const width = size ?? sizeFor(form.groups);
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className={cn("gap-0 data-[side=right]:w-full", wide ? "data-[side=right]:sm:max-w-xl" : "data-[side=right]:sm:max-w-md")}>
-        <SheetHeader className="border-b"><SheetTitle>{title}</SheetTitle><SheetDescription>{description}</SheetDescription></SheetHeader>
-        <RecordForm {...form} layout="sheet" onCancel={onClose} onSubmit={async (v) => { await onSubmit(v); onClose(); }} />
-      </SheetContent>
-    </Sheet>
+    <Modal title={title} description={description} size={width} onClose={onClose}>
+      <RecordForm {...form} layout="modal" size={width} onCancel={onClose} onSubmit={async (v) => { await onSubmit(v); onClose(); }} />
+    </Modal>
   );
 }

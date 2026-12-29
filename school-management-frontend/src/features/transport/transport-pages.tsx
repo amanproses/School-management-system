@@ -10,7 +10,7 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormSkeleton, PageSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
-import { FormSheet, formSchema, type Values } from "@/components/forms/record-form";
+import { FormModal, formSchema, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -154,11 +154,11 @@ const billSchema = formSchema(z.object({ month: choice("a month"), routeId: opti
 const billMonths = () => { const [y, m] = localToday().split("-").map(Number) as [number, number]; return [-2, -1, 0, 1, 2, 3].map((n) => { const d = new Date(Date.UTC(y, m - 1 + n, 1)); return { value: d.toISOString().slice(0, 7), label: d.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }) }; }); };
 
 /** Used by the transport and the fees screens. The accountant may bill without seeing routes, so the route choice needs its own permission. */
-export function BillTransportSheet({ onClose }: { onClose: () => void }) {
+export function BillTransportModal({ onClose }: { onClose: () => void }) {
   const client = useQueryClient();
   const { can } = useSession();
   return (
-    <FormSheet title="Bill transport fees" description="Creates one invoice for each student on a bus in that month. Students already billed for it are skipped." schema={billSchema} defaults={{ month: localToday().slice(0, 7), dueOn: localToday() }} submitLabel="Create invoices" onClose={onClose}
+    <FormModal title="Bill transport fees" description="Creates one invoice for each student on a bus in that month. Students already billed for it are skipped." schema={billSchema} defaults={{ month: localToday().slice(0, 7), dueOn: localToday() }} submitLabel="Create invoices" onClose={onClose}
       groups={[{ fields: [{ name: "month", label: "Month", kind: "select", options: billMonths(), required: true }, ...(can("transport.view") ? [{ name: "routeId", label: "Route", source: activeRoutes, hint: "Leave empty for every route" }] : []), { name: "dueOn", label: "Due", kind: "date", required: true, min: localToday }] }]}
       onSubmit={async (v) => { const { created, skipped } = await api.post<{ created: number; skipped: number }>("/fees/invoices/transport", v); if (created) toast.success(`${created} invoices created${skipped ? `, ${skipped} skipped` : ""}`); else toast.info("There was nothing to bill for this month"); await Promise.all([["grid"], ["student-fees"]].map((queryKey) => client.invalidateQueries({ queryKey }))); }}
     />
@@ -193,7 +193,7 @@ export function TransportPage() {
       <PageHeader title="Transport" description="Students who use the school bus" actions={<>{can("fee.create") && <Button size="sm" variant="outline" onClick={() => setOpen("bill")}><ReceiptIndianRupee /> Bill transport fees</Button>}{manage && <Button size="sm" onClick={() => setOpen("assign")}><Plus /> Assign student</Button>}</>} />
       <CommonDataGrid config={config} />
       {(open === "assign" || editing) && (
-        <FormSheet title={editing ? "Edit transport" : "Assign student to transport"} description={editing ? String(editing.fullName) : "Seats on the bus are checked for you."} schema={assignSchema} record={editing} defaults={{ startsOn: localToday() }} submitLabel={editing ? "Save changes" : "Assign"} onClose={close}
+        <FormModal title={editing ? "Edit transport" : "Assign student to transport"} description={editing ? String(editing.fullName) : "Seats on the bus are checked for you."} schema={assignSchema} record={editing} defaults={{ startsOn: localToday() }} submitLabel={editing ? "Save changes" : "Assign"} onClose={close}
           groups={[{ fields: [
             { name: "studentId", label: "Student", lookup: riderLookup, chosenFrom: "fullName", required: true, createOnly: true }, { ...sessionField, createOnly: true },
             { name: "routeId", label: "Route", required: true, source: activeRoutes }, { name: "stopId", label: "Stop", required: true, source: stopsOf, placeholder: "Choose a route first" },
@@ -202,7 +202,7 @@ export function TransportPage() {
           onSubmit={async (v) => { await api.post("/transport/assignments", editing ? { ...v, studentId: editing.studentId, sessionId: editing.sessionId, status: "active" } : v); toast.success(editing ? "Changes saved" : "Student assigned"); await refresh(); }}
         />
       )}
-      {open === "bill" && <BillTransportSheet onClose={close} />}
+      {open === "bill" && <BillTransportModal onClose={close} />}
       {typeof open === "object" && "remove" in open && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Remove ${String(open.remove.fullName)} from transport?`} description="They can be assigned again at any time." confirmLabel="Remove" onConfirm={async () => { await api.delete(`/transport/assignments/${open.remove.id}`); toast.success("Assignment removed"); await refresh(); }} />}
     </>
   );

@@ -11,7 +11,7 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { PageSkeleton } from "@/components/feedback/loaders";
 import { ErrorState, StatusBadge } from "@/components/feedback/states";
-import { FormSheet, formSchema, type Values } from "@/components/forms/record-form";
+import { FormModal, formSchema, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DocumentsPanel, Facts, Panel, PhotoEditor, type Account, type DocumentRow } from "@/features/records/panels";
@@ -20,7 +20,7 @@ import { choice, emailText, optionalChoice, requiredDate } from "@/features/reso
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatMoney, humanize, localToday } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { EditStaffSheet, formatQualification, useRoleOptions, type Qualification } from "./staff-form";
+import { EditStaffModal, formatQualification, useRoleOptions, type Qualification } from "./staff-form";
 
 export function StaffPage() {
   const router = useRouter();
@@ -69,9 +69,9 @@ export function StaffProfile({ id }: { id: string }) {
         {e.isTeacher && <Panel title="Classes and subjects" actions={can("teacher.assign") && <Link href="/app/staff/assignments" className={buttonVariants({ size: "sm", variant: "outline" })}>Manage assignments</Link>}>{e.assignments.length ? <ul className="divide-y">{e.assignments.map((a) => <li key={a.id} className="flex justify-between gap-3 px-4 py-2 text-sm"><span><span className="font-medium">{a.section.class.name} – {a.section.name}</span> · {a.subject?.name ?? "Class teacher"}</span><span className="text-muted-foreground">{a.session.name}</span></li>)}</ul> : <p className="px-4 py-3 text-sm text-muted-foreground">No classes assigned yet.</p>}</Panel>}
         {edit && <DocumentsPanel documents={e.documents} category="employee_document" canEdit onAdd={async (b) => { await api.post(`/employees/${id}/documents`, b); await refresh(); }} onRemove={async (d) => { await api.delete(`/employees/documents/${d}`); await refresh(); }} />}
       </div>
-      {open === "edit" && <EditStaffSheet employee={e} onClose={close} onDone={refresh} />}
-      {open === "left" && <FormSheet destructive title="Record leaving" description={`${e.fullName} will no longer be able to sign in. Current classes must be given to someone else first.`} groups={[{ fields: [{ name: "leftOn", label: "Last day", kind: "date", required: true }] }]} schema={leftSchema} defaults={{ leftOn: localToday() }} submitLabel="Record leaving" onClose={close} onSubmit={async (v) => { await api.post(`/employees/${id}/left`, v); toast.success("Leaving recorded"); await refresh(); }} />}
-      {open === "account" && <FormSheet title="Create account" description={`${e.fullName} will get an email with a link to choose a password.`} groups={[{ fields: [{ name: "email", label: "Sign-in email", kind: "email", required: true }, { name: "roleIds", label: "Roles", kind: "checkboxes", options: roles, required: true }] }]} schema={accountSchema} defaults={{ email: e.email }} submitLabel="Send invitation" onClose={close} onSubmit={async (v) => { const { invitationSent } = await api.post<{ invitationSent: boolean }>(`/employees/${id}/account`, v); if (invitationSent) toast.success("Invitation sent"); else toast.warning("Account created, but the email could not be sent."); await refresh(); }} />}
+      {open === "edit" && <EditStaffModal employee={e} onClose={close} onDone={refresh} />}
+      {open === "left" && <FormModal destructive title="Record leaving" description={`${e.fullName} will no longer be able to sign in. Current classes must be given to someone else first.`} groups={[{ fields: [{ name: "leftOn", label: "Last day", kind: "date", required: true }] }]} schema={leftSchema} defaults={{ leftOn: localToday() }} submitLabel="Record leaving" onClose={close} onSubmit={async (v) => { await api.post(`/employees/${id}/left`, v); toast.success("Leaving recorded"); await refresh(); }} />}
+      {open === "account" && <FormModal title="Create account" description={`${e.fullName} will get an email with a link to choose a password.`} groups={[{ fields: [{ name: "email", label: "Sign-in email", kind: "email", required: true }, { name: "roleIds", label: "Roles", kind: "checkboxes", options: roles, required: true }] }]} schema={accountSchema} defaults={{ email: e.email }} submitLabel="Send invitation" onClose={close} onSubmit={async (v) => { const { invitationSent } = await api.post<{ invitationSent: boolean }>(`/employees/${id}/account`, v); if (invitationSent) toast.success("Invitation sent"); else toast.warning("Account created, but the email could not be sent."); await refresh(); }} />}
       {open === "archive" && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Archive ${e.fullName}?`} description="They will no longer appear in lists." confirmLabel="Archive" onConfirm={async () => { await api.delete(`/employees/${id}`); await client.invalidateQueries({ queryKey: ["grid"] }); router.push("/app/staff"); }} />}
     </>
   );
@@ -94,8 +94,8 @@ export function AssignmentsPage() {
     <>
       <PageHeader title="Teaching assignments" description="Who teaches what, and the class teacher of each section" actions={can("teacher.assign") && <Button size="sm" onClick={() => setOpen({ kind: "add" })}><Plus /> Assign teacher</Button>} />
       <CommonDataGrid config={config} />
-      {open?.kind === "add" && <FormSheet title="Assign teacher" description="Leave the subject empty to make this person the class teacher." groups={[{ fields: [sessionField, sectionField, { name: "subjectId", label: "Subject", source: { endpoint: "/academics/subjects" }, hint: "Must be one of the class's subjects" }, { name: "employeeId", label: "Teacher", lookup: teacherLookup, required: true }] }]} schema={assignSchema} submitLabel="Assign teacher" onClose={close} onSubmit={async (v) => { await api.post("/employees/assignments", v); toast.success("Teacher assigned"); await refresh(); }} />}
-      {open?.kind === "change" && <FormSheet title="Change teacher" description={label(open.row)} groups={[{ fields: [{ name: "employeeId", label: "New teacher", lookup: teacherLookup, required: true }] }]} schema={reassignSchema} submitLabel="Change teacher" onClose={close} onSubmit={async (v) => { await api.patch(`/employees/assignments/${open.row.id}`, v); toast.success("Teacher changed"); await refresh(); }} />}
+      {open?.kind === "add" && <FormModal title="Assign teacher" description="Leave the subject empty to make this person the class teacher." groups={[{ fields: [sessionField, sectionField, { name: "subjectId", label: "Subject", source: { endpoint: "/academics/subjects" }, hint: "Must be one of the class's subjects" }, { name: "employeeId", label: "Teacher", lookup: teacherLookup, required: true }] }]} schema={assignSchema} submitLabel="Assign teacher" onClose={close} onSubmit={async (v) => { await api.post("/employees/assignments", v); toast.success("Teacher assigned"); await refresh(); }} />}
+      {open?.kind === "change" && <FormModal title="Change teacher" description={label(open.row)} groups={[{ fields: [{ name: "employeeId", label: "New teacher", lookup: teacherLookup, required: true }] }]} schema={reassignSchema} submitLabel="Change teacher" onClose={close} onSubmit={async (v) => { await api.patch(`/employees/assignments/${open.row.id}`, v); toast.success("Teacher changed"); await refresh(); }} />}
       {open?.kind === "remove" && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title="Remove this assignment?" description={`${label(open.row)}. The teacher will no longer see this class unless they have another assignment in it.`} confirmLabel="Remove" onConfirm={async () => { await api.delete(`/employees/assignments/${open.row.id}`); await refresh(); }} />}
     </>
   );

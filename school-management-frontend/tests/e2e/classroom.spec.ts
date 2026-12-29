@@ -137,6 +137,8 @@ test("the timetable refuses clashes and shows each person their own week", async
   const teacher = (await page.getByRole("combobox", { name: "Teacher" }).textContent())!.trim();
   await page.getByRole("button", { name: "Cancel" }).click();
   await choose(page, "Section", "Class 1 – B");
+  // Another section opens on today again.
+  if (mobile) await choose(page, "Day", "Monday");
   await page.getByRole("button", { name: /, Monday, Period 1$/ }).click();
   await page.getByRole("combobox", { name: "Teacher" }).click();
   await page.getByPlaceholder("Type to search").fill(teacher);

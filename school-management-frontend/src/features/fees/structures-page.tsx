@@ -14,7 +14,7 @@ import { ErrorState, StatusBadge } from "@/components/feedback/states";
 import { FormLimits, SelectField, showFormError, SwitchField, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Modal, ModalBody, ModalClose, ModalFooter, ModalForm, useModalForm } from "@/components/ui/modal";
 import { useOptions } from "@/components/forms/record-form";
 import { amountText, choice, fromPaise, requiredDate, requiredText, toPaise } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
@@ -39,6 +39,7 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
     defaultValues: record ? { ...record, items: record.items.map(({ categoryId, amount }) => ({ categoryId, amount })), installments: record.installments.map(({ name, dueOn, amount }) => ({ name, dueOn, amount })) }
       : { sessionId: "", classId: "", name: "Annual fees", isActive: true, items: [{ categoryId: "", amount: "" }], installments: [{ name: "Term 1", dueOn: "", amount: "" }] },
   });
+  useModalForm({ dirty: formState.isDirty, busy: formState.isSubmitting });
   const items = useFieldArray({ control, name: "items" });
   const installments = useFieldArray({ control, name: "installments" });
   const values = useWatch({ control });
@@ -62,8 +63,8 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
   });
   const listError = (key: "items" | "installments") => { const e = formState.errors[key]; const message = e?.root?.message ?? e?.message; return message && <p role="alert" className="text-xs text-destructive">{message}</p>; };
   return (
-    <FormLimits schema={structureSchema}><form onSubmit={(e) => void submit(e)} noValidate className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
+    <FormLimits schema={structureSchema}><ModalForm onSubmit={(e) => void submit(e)}>
+      <ModalBody className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField control={control} name="sessionId" label="Session" required options={sessions.data ?? []} />
           <SelectField control={control} name="classId" label="Class" required options={classes.data ?? []} />
@@ -98,21 +99,18 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
           </div>
         </section>
         <SwitchField control={control} name="isActive" label="Active" hint="Only active structures can be used for new invoices." />
-      </div>
-      <SheetFooter className="flex-row justify-end border-t"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><LoadingButton type="submit" loading={formState.isSubmitting}>{record ? "Save changes" : "Add fee structure"}</LoadingButton></SheetFooter>
-    </form></FormLimits>
+      </ModalBody>
+      <ModalFooter><ModalClose>Cancel</ModalClose><LoadingButton type="submit" loading={formState.isSubmitting}>{record ? "Save changes" : "Add fee structure"}</LoadingButton></ModalFooter>
+    </ModalForm></FormLimits>
   );
 }
-function StructureSheet({ id, onClose }: { id: string; onClose: () => void }) {
+function StructureModal({ id, onClose }: { id: string; onClose: () => void }) {
   const isNew = id === "new";
   const record = useQuery({ queryKey: ["fee-structure", id], queryFn: () => api.get<Detail>(`/fee-setup/structures/${id}`), enabled: !isNew, staleTime: 0, gcTime: 0 });
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-        <SheetHeader className="border-b"><SheetTitle>{isNew ? "Add" : "Edit"} fee structure</SheetTitle><SheetDescription>What a class pays in a session, and when</SheetDescription></SheetHeader>
-        {record.error ? <ErrorState error={record.error} onRetry={() => void record.refetch()} /> : isNew || record.data ? <StructureEditor record={record.data} onClose={onClose} /> : <div className="p-4"><FormSkeleton rows={6} /></div>}
-      </SheetContent>
-    </Sheet>
+    <Modal size="lg" title={`${isNew ? "Add" : "Edit"} fee structure`} description="What a class pays in a session, and when" onClose={onClose}>
+      {record.error ? <ErrorState error={record.error} onRetry={() => void record.refetch()} /> : isNew || record.data ? <StructureEditor record={record.data} onClose={onClose} /> : <ModalBody><FormSkeleton rows={6} /></ModalBody>}
+    </Modal>
   );
 }
 export function FeeStructuresPage({ embedded }: { embedded?: boolean }) {
@@ -134,7 +132,7 @@ export function FeeStructuresPage({ embedded }: { embedded?: boolean }) {
     <>
       {embedded ? <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Fee structures</h3>{add}</div> : <PageHeader title="Fee structures" description="What each class pays, and when" actions={add} />}
       <CommonDataGrid config={config} embedded={embedded} />
-      {open && <StructureSheet id={open} onClose={() => setOpen(undefined)} />}
+      {open && <StructureModal id={open} onClose={() => setOpen(undefined)} />}
       {removing && <ConfirmDialog open onOpenChange={(o) => !o && setRemoving(undefined)} destructive title={`Delete ${String(removing.name)}?`} description="This cannot be undone." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/fee-setup/structures/${removing.id}`); toast.success("Fee structure deleted"); await client.invalidateQueries({ queryKey: ["grid"] }); }} />}
     </>
   );

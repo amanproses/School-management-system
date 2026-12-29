@@ -20,13 +20,13 @@ import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Modal,
+  ModalBody,
+  ModalClose,
+  ModalFooter,
+  ModalForm,
+  useModalForm,
+} from "@/components/ui/modal";
 import { api } from "@/lib/api";
 import { humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -138,7 +138,7 @@ function PermissionMatrix({
     />
   );
 }
-function RoleSheet({
+function RoleModal({
   id,
   onClose,
 }: {
@@ -159,39 +159,36 @@ function RoleSheet({
   });
   const error = role.error ?? catalogue.error;
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-        <SheetHeader className="border-b">
-          <SheetTitle>
-            {isNew ? "Add role" : (role.data?.name ?? "Role")}
-          </SheetTitle>
-          <SheetDescription>
-            {role.data?.code === ADMIN
-              ? "School Admin always has full access and cannot be changed."
-              : "Changes apply to everyone with this role straight away."}
-          </SheetDescription>
-        </SheetHeader>
-        {error ? (
-          <ErrorState
-            error={error}
-            onRetry={() => {
-              void role.refetch();
-              void catalogue.refetch();
-            }}
-          />
-        ) : catalogue.data && (isNew || role.data) ? (
-          <RoleEditor
-            role={role.data}
-            catalogue={catalogue.data}
-            onClose={onClose}
-          />
-        ) : (
-          <div className="p-4">
-            <FormSkeleton rows={6} />
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+    <Modal
+      size="lg"
+      title={isNew ? "Add role" : (role.data?.name ?? "Role")}
+      description={
+      role.data?.code === ADMIN
+        ? "School Admin always has full access and cannot be changed."
+        : "Changes apply to everyone with this role straight away."
+      }
+      onClose={onClose}
+    >
+      {error ? (
+        <ErrorState
+          error={error}
+          onRetry={() => {
+            void role.refetch();
+            void catalogue.refetch();
+          }}
+        />
+      ) : catalogue.data && (isNew || role.data) ? (
+        <RoleEditor
+          role={role.data}
+          catalogue={catalogue.data}
+          onClose={onClose}
+        />
+      ) : (
+        <ModalBody>
+          <FormSkeleton rows={6} />
+        </ModalBody>
+      )}
+    </Modal>
   );
 }
 function RoleEditor({
@@ -214,6 +211,7 @@ function RoleEditor({
       permissions: role?.permissions ?? [],
     },
   });
+  useModalForm({ dirty: formState.isDirty, busy: formState.isSubmitting });
   const submit = handleSubmit(async (values) => {
     try {
       const body = { ...values, description: values.description || null };
@@ -234,12 +232,8 @@ function RoleEditor({
   });
   return (
     <FormLimits schema={schema}>
-      <form
-        onSubmit={(e) => void submit(e)}
-        noValidate
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <ModalForm onSubmit={(e) => void submit(e)}>
+        <ModalBody className="space-y-4">
           <TextField
             control={control}
             name="name"
@@ -259,18 +253,16 @@ function RoleEditor({
             catalogue={catalogue}
             locked={locked}
           />
-        </div>
-        <SheetFooter className="flex-row justify-end border-t">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {locked ? "Close" : "Cancel"}
-          </Button>
+        </ModalBody>
+        <ModalFooter>
+          <ModalClose>{locked ? "Close" : "Cancel"}</ModalClose>
           {!locked && (
             <LoadingButton type="submit" loading={formState.isSubmitting}>
               {role ? "Save changes" : "Add role"}
             </LoadingButton>
           )}
-        </SheetFooter>
-      </form>
+        </ModalFooter>
+      </ModalForm>
     </FormLimits>
   );
 }
@@ -371,7 +363,7 @@ export function RolesPage() {
         }
       />
       <CommonDataGrid config={config} />
-      {open && <RoleSheet id={open} onClose={() => setOpen(undefined)} />}
+      {open && <RoleModal id={open} onClose={() => setOpen(undefined)} />}
       {pending && (
         <ConfirmDialog
           open

@@ -17,7 +17,7 @@ import { formatDate, humanize, initials, localToday } from "@/lib/format";
 import { payWithRazorpay, type Order } from "@/lib/razorpay";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { CollectSheet, InvoiceSheet, PaymentSheet } from "./sheets";
+import { CollectModal, InvoiceModal, PaymentModal } from "./sheets";
 import { receiptUrl, useFeeRefresh, useMoney, type Invoice, type Payment } from "./shared";
 
 interface AccountData { student: { id: string; fullName: string; admissionNumber: string }; online: boolean; totals: { billed: string; paid: string; balance: string; overdue: string }; invoices: Invoice[]; payments: Payment[] }
@@ -123,9 +123,9 @@ export function StudentAccount({ studentId, title }: { studentId: string; title?
             </li>))}</ul>}</Panel>
         </div>
       </div>
-      {open?.kind === "collect" && <CollectSheet studentId={studentId} name={data.student.fullName} invoices={open.invoices} onClose={close} />}
-      {open?.kind === "invoice" && <InvoiceSheet id={open.id} onClose={close} />}
-      {open?.kind === "payment" && <PaymentSheet id={open.id} onClose={close} />}
+      {open?.kind === "collect" && <CollectModal studentId={studentId} name={data.student.fullName} invoices={open.invoices} onClose={close} />}
+      {open?.kind === "invoice" && <InvoiceModal id={open.id} onClose={close} />}
+      {open?.kind === "payment" && <PaymentModal id={open.id} onClose={close} />}
     </div>
   );
 }

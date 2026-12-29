@@ -11,7 +11,7 @@ import { FormSkeleton, LoadingButton } from "@/components/feedback/loaders";
 import { ErrorState, StatusBadge } from "@/components/feedback/states";
 import { FormLimits, SelectField, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Modal, ModalBody, ModalClose, ModalFooter, useModalForm } from "@/components/ui/modal";
 import { useOptions } from "@/components/forms/record-form";
 import { choice, requiredDate } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
@@ -38,6 +38,7 @@ function SubscriptionForm({ school }: { school: SchoolDetail }) {
   const plans = useOptions({ endpoint: "/platform/plans" });
   const s = school.subscription;
   const { control, handleSubmit, setError, formState } = useForm<z.infer<typeof subscriptionSchema>>({ mode: "onTouched", resolver: zodResolver(subscriptionSchema), defaultValues: { planId: s?.planId ?? "", status: s?.status ?? "active", startsOn: s?.startsOn ?? "", endsOn: s?.endsOn ?? "" } });
+  useModalForm({ dirty: formState.isDirty, busy: formState.isSubmitting });
   const startsOn = useWatch({ control, name: "startsOn" });
   return (
     <FormLimits schema={subscriptionSchema}><form className="space-y-4 p-4" noValidate onSubmit={(e) => void handleSubmit((v) => save("subscription", v, "Subscription saved", setError, ["planId", "status", "startsOn", "endsOn"]))(e)}>
@@ -51,6 +52,7 @@ function StatusForm({ school }: { school: SchoolDetail }) {
   const save = useSave(school.id);
   const suspending = school.status === "active";
   const { control, handleSubmit, setError, formState } = useForm<z.infer<typeof statusSchema>>({ resolver: zodResolver(suspending ? statusSchema.refine((v) => v.reason.length >= 5, { path: ["reason"], message: "Give a reason for suspending the school" }) : statusSchema), defaultValues: { reason: "" } });
+  useModalForm({ dirty: formState.isDirty, busy: formState.isSubmitting });
   return (
     <FormLimits schema={statusSchema}><form className="space-y-3 border-t p-4" noValidate onSubmit={(e) => void handleSubmit((v) => save("status", { status: suspending ? "suspended" : "active", reason: v.reason || undefined }, suspending ? "School suspended" : "School activated", setError, ["reason"]))(e)}>
       <h3 className="text-sm font-semibold">{suspending ? "Suspend school" : "Activate school"}</h3>
@@ -60,22 +62,20 @@ function StatusForm({ school }: { school: SchoolDetail }) {
     </form></FormLimits>
   );
 }
-function SchoolSheet({ id, onClose }: { id: string; onClose: () => void }) {
+function SchoolModal({ id, onClose }: { id: string; onClose: () => void }) {
   const { can } = useSession();
   const { data: school, error, refetch, dataUpdatedAt } = useQuery({ queryKey: ["platform-school", id], queryFn: () => api.get<SchoolDetail>(`/platform/schools/${id}`), staleTime: 0 });
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-        <SheetHeader className="border-b"><SheetTitle>{school?.name ?? "School"}</SheetTitle><SheetDescription>{school?.code ?? "Loading details"}</SheetDescription></SheetHeader>
-        {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !school ? <div className="p-4"><FormSkeleton rows={6} /></div> : (
-          <div className="overflow-y-auto">
-            <dl className="divide-y border-b px-4 text-sm">{([["Status", <StatusBadge key="s" status={school.status} />], ["Location", [school.city, school.state].filter(Boolean).join(", ") || "–"], ["Email", school.email], ["Phone", school.phone], ["Staff accounts", school.staff], ["Joined", formatDateTime(school.createdAt)], ["Setup", school.onboardingCompletedAt ? `Finished ${formatDateTime(school.onboardingCompletedAt)}` : "Not finished"]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 text-right break-words">{v}</dd></div>)}</dl>
-            {can("platform.plans.manage") && <SubscriptionForm key={`p${dataUpdatedAt}`} school={school} />}
-            {can("platform.schools.manage") && <StatusForm key={`s${dataUpdatedAt}`} school={school} />}
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+    <Modal title={school?.name ?? "School"} description={school?.code ?? "Loading details"} onClose={onClose}>
+      {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !school ? <ModalBody><FormSkeleton rows={6} /></ModalBody> : (
+        <ModalBody className="px-1 py-1">
+          <dl className="divide-y border-b px-4 text-sm">{([["Status", <StatusBadge key="s" status={school.status} />], ["Location", [school.city, school.state].filter(Boolean).join(", ") || "–"], ["Email", school.email], ["Phone", school.phone], ["Staff accounts", school.staff], ["Joined", formatDateTime(school.createdAt)], ["Setup", school.onboardingCompletedAt ? `Finished ${formatDateTime(school.onboardingCompletedAt)}` : "Not finished"]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 text-right break-words">{v}</dd></div>)}</dl>
+          {can("platform.plans.manage") && <SubscriptionForm key={`p${dataUpdatedAt}`} school={school} />}
+          {can("platform.schools.manage") && <StatusForm key={`s${dataUpdatedAt}`} school={school} />}
+        </ModalBody>
+      )}
+      <ModalFooter><ModalClose /></ModalFooter>
+    </Modal>
   );
 }
 export function SchoolsPage() {
@@ -88,5 +88,5 @@ export function SchoolsPage() {
       { key: "createdAt", header: "Joined", type: "datetime", width: 180 }, { key: "email", header: "Email", type: "text", width: 220, hidden: true },
     ],
   }));
-  return <><PageHeader title="Schools" description="Every school on the platform" /><CommonDataGrid config={config} />{open && <SchoolSheet id={open} onClose={() => setOpen(undefined)} />}</>;
+  return <><PageHeader title="Schools" description="Every school on the platform" /><CommonDataGrid config={config} />{open && <SchoolModal id={open} onClose={() => setOpen(undefined)} />}</>;
 }

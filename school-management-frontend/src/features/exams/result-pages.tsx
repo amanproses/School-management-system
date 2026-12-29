@@ -17,7 +17,7 @@ import { asOptions } from "@/features/records/people-fields";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { CorrectionSheet } from "./marks-pages";
+import { CorrectionModal } from "./marks-pages";
 
 interface Line { subject: string; code: string; maxMarks: string; passMarks: string; status: "present" | "absent" | "exempt"; marks: string | null; grade: string | null; passed: boolean | null; remark: string | null }
 interface Card { id: string; studentId: string; version: number; isCurrent: boolean; total: string; maxTotal: string; percentage: string; grade: string; result: string; createdAt: string; content: { exam: string; session: string; student: string; admissionNumber: string; className: string; section: string; rollNumber: string | null; lines: Line[] } }
@@ -64,7 +64,7 @@ export function ReportCardPage({ id }: { id: string }) {
         {c.corrections.length > 0 && <Panel title="Corrections"><ul className="divide-y">{c.corrections.map((x) => <li key={x.id} className="px-4 py-2.5 text-sm"><span className="font-medium">{x.subject}: {said(x.fromStatus, x.fromMarks)} to {said(x.toStatus, x.toMarks)}</span><span className="block text-xs text-muted-foreground">{x.reason}. {x.user?.name}, {formatDateTime(x.createdAt)}</span></li>)}</ul></Panel>}
         {c.versions.length > 1 && <Panel title="Versions"><ul className="divide-y">{c.versions.map((x) => <li key={x.id} className="flex items-center justify-between px-4 py-2 text-sm"><Link href={`/app/exams/results/${x.id}`} className="font-medium text-primary hover:underline">Version {x.version}</Link><span className="text-muted-foreground tabular-nums">{n(x.percentage)}%, {x.grade}, {formatDate(x.createdAt.slice(0, 10))}</span></li>)}</ul></Panel>}
       </div>
-      {fixing && <CorrectionSheet markId={markOf(fixing)!} title={`${v.student}, ${fixing.subject}`} max={fixing.maxMarks} value={fixing} onClose={() => setFixing(undefined)} onDone={async () => {
+      {fixing && <CorrectionModal markId={markOf(fixing)!} title={`${v.student}, ${fixing.subject}`} max={fixing.maxMarks} value={fixing} onClose={() => setFixing(undefined)} onDone={async () => {
         await Promise.all([["report-card"], ["mark-sheet"], ["grid", "/exams/report-cards"]].map((queryKey) => client.invalidateQueries({ queryKey })));
         const cards = await api.get<Card[]>(`/exams/students/${c.studentId}`);
         const next = cards.find((x) => x.content.exam === v.exam && x.content.session === v.session);

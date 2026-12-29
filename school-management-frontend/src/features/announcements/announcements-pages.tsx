@@ -10,7 +10,7 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { PageSkeleton } from "@/components/feedback/loaders";
 import { ErrorState, StatusBadge } from "@/components/feedback/states";
-import { FormSheet, formSchema, type FormField, type Values } from "@/components/forms/record-form";
+import { FormModal, formSchema, type FormField, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/features/records/panels";
@@ -51,7 +51,7 @@ const toForm = (a: AnnouncementDetail): Values => {
   return { ...a, audience: a.targetAll ? "all" : "some", roles: of("role").map((t) => t.targetRole), classes: of("class").map((t) => t.targetId), sections: of("section").map((t) => t.targetId), people: of("user").map((t) => ({ value: t.targetId, label: t.label })) };
 };
 /** Writes a new notice or changes one. Once sent, only the wording can change, because the recipients were already told. */
-function AnnouncementSheet({ record, onClose }: { record?: AnnouncementDetail; onClose: () => void }) {
+function AnnouncementModal({ record, onClose }: { record?: AnnouncementDetail; onClose: () => void }) {
   const router = useRouter();
   const client = useQueryClient();
   const sent = Boolean(record && record.status !== "draft");
@@ -64,7 +64,7 @@ function AnnouncementSheet({ record, onClose }: { record?: AnnouncementDetail; o
     { name: "sendEmail", label: "Also send by email", kind: "switch", hint: "Everyone gets it inside the app either way." },
   ];
   return (
-    <FormSheet wide title={record ? "Edit announcement" : "New announcement"} description={sent ? "It was already sent, so its recipients stay the same." : "Save it as a draft, or publish it from the next screen."} schema={sent ? sentSchema : draftSchema} record={record && toForm(record)} defaults={{ category: "general", audience: "all" }} submitLabel={record ? "Save changes" : "Save draft"} onClose={onClose} aliases={{ targets: "audience" }}
+    <FormModal size="md" title={record ? "Edit announcement" : "New announcement"} description={sent ? "It was already sent, so its recipients stay the same." : "Save it as a draft, or publish it from the next screen."} schema={sent ? sentSchema : draftSchema} record={record && toForm(record)} defaults={{ category: "general", audience: "all" }} submitLabel={record ? "Save changes" : "Save draft"} onClose={onClose} aliases={{ targets: "audience" }}
       groups={sent ? [{ fields: noticeFields }] : [{ title: "Notice", fields: noticeFields }, { title: "Recipients", fields: audience }]}
       onSubmit={async (v) => {
         const saved = record ? (await api.patch(`/announcements/${record.id}`, sent ? v : toBody(v)), record) : await api.post<{ id: string }>("/announcements", { ...toBody(v), publish: false });
@@ -89,7 +89,7 @@ export function AnnouncementsPage() {
       { key: "authorName", header: "Posted by", type: "text", width: 160 }, { key: "publishedAt", header: "Published", type: "datetime", width: 180 }, { key: "expiresOn", header: "Hidden after", type: "date", width: 130 },
     ],
   }), [router, manage]);
-  return <><PageHeader title="Announcements" description="School notices and circulars" actions={manage && <Button size="sm" onClick={() => setOpen(true)}><Plus /> New announcement</Button>} /><CommonDataGrid config={config} />{open && <AnnouncementSheet onClose={() => setOpen(false)} />}</>;
+  return <><PageHeader title="Announcements" description="School notices and circulars" actions={manage && <Button size="sm" onClick={() => setOpen(true)}><Plus /> New announcement</Button>} /><CommonDataGrid config={config} />{open && <AnnouncementModal onClose={() => setOpen(false)} />}</>;
 }
 export function AnnouncementDetailPage({ id }: { id: string }) {
   const router = useRouter();
@@ -123,7 +123,7 @@ export function AnnouncementDetailPage({ id }: { id: string }) {
           </div>
         </div>
       </Panel>
-      {open === "edit" && <AnnouncementSheet record={a} onClose={() => setOpen(undefined)} />}
+      {open === "edit" && <AnnouncementModal record={a} onClose={() => setOpen(undefined)} />}
       {open === "publish" && <ConfirmDialog {...dialog} title="Publish this announcement?" description={`It is sent to: ${to}${a.sendEmail ? ". They also get it by email" : ""}. The recipients cannot be changed afterwards.`} confirmLabel="Publish" onConfirm={async () => { await api.post(`/announcements/${id}/publish`); toast.success("Announcement published"); await refresh(); }} />}
       {open === "archive" && <ConfirmDialog {...dialog} title="Archive this announcement?" description="Recipients no longer see it. You can still open it here." confirmLabel="Archive" onConfirm={async () => { await api.post(`/announcements/${id}/archive`); toast.success("Announcement archived"); await refresh(); }} />}
       {open === "delete" && <ConfirmDialog {...dialog} destructive title="Delete this announcement?" description="The notice and its notifications disappear for everyone. This cannot be undone." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/announcements/${id}`); toast.success("Announcement deleted"); await client.invalidateQueries({ queryKey: ["grid"] }); await client.invalidateQueries({ queryKey: ["notifications"] }); router.push("/app/announcements"); }} />}

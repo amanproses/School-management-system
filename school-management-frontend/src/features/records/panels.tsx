@@ -6,7 +6,7 @@ import { z } from "zod";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Spinner } from "@/components/feedback/loaders";
 import { EmptyState } from "@/components/feedback/states";
-import { FormSheet, formSchema } from "@/components/forms/record-form";
+import { FormModal, formSchema } from "@/components/forms/record-form";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { emailText, requiredText } from "@/features/resources/schemas";
@@ -61,7 +61,7 @@ export function DocumentsPanel({ documents, category, canEdit, onAdd, onRemove }
             {canEdit && onRemove && <Button size="icon-sm" variant="ghost" aria-label={`Remove ${d.name}`} onClick={() => setRemoving(d)}><Trash2 /></Button>}</li>
         ))}</ul>
       )}
-      {file && <FormSheet title="Add document" description={file.name} groups={[{ fields: [{ name: "name", label: "Document name", required: true }] }]} schema={nameSchema} defaults={{ name: file.name.replace(/\.[^.]+$/, "") }} submitLabel="Add document" onClose={() => setFile(undefined)}
+      {file && <FormModal title="Add document" description={file.name} groups={[{ fields: [{ name: "name", label: "Document name", required: true }] }]} schema={nameSchema} defaults={{ name: file.name.replace(/\.[^.]+$/, "") }} submitLabel="Add document" onClose={() => setFile(undefined)}
         onSubmit={async (v) => { const stored = await uploadFile(category, file); await onAdd({ name: String(v.name), fileId: stored.id }); toast.success("Document added"); }} />}
       {removing && onRemove && <ConfirmDialog open onOpenChange={(o) => !o && setRemoving(undefined)} destructive title={`Remove ${removing.name}?`} description="The file will no longer be available." confirmLabel="Remove" onConfirm={() => onRemove(removing.id)} />}
     </Panel>
@@ -70,7 +70,7 @@ export function DocumentsPanel({ documents, category, canEdit, onAdd, onRemove }
 export interface Account { id: string; email: string; status: string; lastLoginAt: string | null }
 const emailSchema = formSchema(z.object({ email: emailText }));
 /** Invites a parent or student to the portal. Their role is fixed by the server. */
-export const PortalAccountSheet = ({ path, name, email, onClose, onDone }: { path: string; name: string; email?: string | null; onClose: () => void; onDone: () => Promise<unknown> }) => (
-  <FormSheet title="Create portal account" description={`${name} will get an email with a link to choose a password.`} groups={[{ fields: [{ name: "email", label: "Sign-in email", kind: "email", required: true }] }]} schema={emailSchema} defaults={{ email: email ?? "" }} submitLabel="Send invitation" onClose={onClose}
+export const PortalAccountModal = ({ path, name, email, onClose, onDone }: { path: string; name: string; email?: string | null; onClose: () => void; onDone: () => Promise<unknown> }) => (
+  <FormModal title="Create portal account" description={`${name} will get an email with a link to choose a password.`} groups={[{ fields: [{ name: "email", label: "Sign-in email", kind: "email", required: true }] }]} schema={emailSchema} defaults={{ email: email ?? "" }} submitLabel="Send invitation" onClose={onClose}
     onSubmit={async (v) => { const { invitationSent } = await api.post<{ invitationSent: boolean }>(`${path}/account`, v); if (invitationSent) toast.success("Invitation sent"); else toast.warning("Account created, but the email could not be sent."); await onDone(); }} />
 );

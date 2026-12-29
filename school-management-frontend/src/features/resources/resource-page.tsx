@@ -9,10 +9,10 @@ import type { GridColumn, GridRow, RowAction } from "@/components/data-grid/type
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormSkeleton } from "@/components/feedback/loaders";
 import { ErrorState } from "@/components/feedback/states";
-import { RecordForm, type FormField, type Values } from "@/components/forms/record-form";
+import { RecordForm, sizeFor, type FormField, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Modal, ModalBody } from "@/components/ui/modal";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
@@ -31,7 +31,7 @@ export interface Resource<R extends GridRow> {
   canDelete?: boolean;
   emptyHint: string;
 }
-function ResourceSheet<R extends GridRow>({ resource, id, onClose }: { resource: Resource<R>; id: string | "new"; onClose: () => void }) {
+function ResourceModal<R extends GridRow>({ resource, id, onClose }: { resource: Resource<R>; id: string | "new"; onClose: () => void }) {
   const isNew = id === "new";
   const record = useQuery({ queryKey: ["record", resource.endpoint, id], queryFn: () => api.get<Values>(`${resource.endpoint}/${id}`), enabled: !isNew, staleTime: 0, gcTime: 0 });
   const client = useQueryClient();
@@ -41,13 +41,11 @@ function ResourceSheet<R extends GridRow>({ resource, id, onClose }: { resource:
     await Promise.all([client.invalidateQueries({ queryKey: ["grid"] }), client.invalidateQueries({ queryKey: ["onboarding"] })]);
     onClose();
   };
+  const groups = [{ fields: resource.fields }];
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-        <SheetHeader className="border-b"><SheetTitle>{isNew ? "Add" : "Edit"} {resource.singular.toLowerCase()}</SheetTitle><SheetDescription>{resource.description}</SheetDescription></SheetHeader>
-        {record.error ? <ErrorState error={record.error} onRetry={() => void record.refetch()} /> : isNew || record.data ? <RecordForm layout="sheet" groups={[{ fields: resource.fields }]} schema={resource.schema} defaults={resource.defaults} record={record.data} submitLabel={isNew ? `Add ${resource.singular.toLowerCase()}` : "Save changes"} onCancel={onClose} onSubmit={save} /> : <div className="p-4"><FormSkeleton /></div>}
-      </SheetContent>
-    </Sheet>
+    <Modal size={sizeFor(groups)} title={`${isNew ? "Add" : "Edit"} ${resource.singular.toLowerCase()}`} description={resource.description} onClose={onClose}>
+      {record.error ? <ErrorState error={record.error} onRetry={() => void record.refetch()} /> : isNew || record.data ? <RecordForm layout="modal" groups={groups} schema={resource.schema} defaults={resource.defaults} record={record.data} submitLabel={isNew ? `Add ${resource.singular.toLowerCase()}` : "Save changes"} onCancel={onClose} onSubmit={save} /> : <ModalBody><FormSkeleton /></ModalBody>}
+    </Modal>
   );
 }
 /** List, add, edit and delete for a simple record. `embedded` drops the page heading for use inside the setup wizard. */
@@ -71,7 +69,7 @@ export function ResourcePage<R extends GridRow>({ resource, extraActions, embedd
     <>
       {embedded ? <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">{resource.title}</h3>{add}</div> : <PageHeader title={resource.title} description={resource.description} actions={add} />}
       <CommonDataGrid config={config} embedded={embedded} />
-      {open && <ResourceSheet resource={resource} id={open} onClose={() => setOpen(undefined)} />}
+      {open && <ResourceModal resource={resource} id={open} onClose={() => setOpen(undefined)} />}
       {removing && <ConfirmDialog open onOpenChange={(o) => !o && setRemoving(undefined)} destructive title={`Delete ${String(removing.name ?? "this record")}?`} description="This cannot be undone. A record that is used elsewhere cannot be deleted." confirmLabel="Delete"
         onConfirm={async () => { await api.delete(`${resource.endpoint}/${removing.id}`); toast.success(`${resource.singular} deleted`); await Promise.all([client.invalidateQueries({ queryKey: ["grid"] }), client.invalidateQueries({ queryKey: ["onboarding"] })]); }} />}
       {children}

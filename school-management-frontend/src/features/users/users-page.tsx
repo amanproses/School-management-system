@@ -14,7 +14,7 @@ import { ErrorState, StatusBadge } from "@/components/feedback/states";
 import { CheckboxGroupField, FormLimits, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Modal, ModalBody, ModalClose, ModalFooter, ModalForm, useModalForm } from "@/components/ui/modal";
 import { emailText, phoneText, requiredText } from "@/features/resources/schemas";
 import { api, messageOf, type Page } from "@/lib/api";
 import { humanize } from "@/lib/format";
@@ -32,19 +32,16 @@ export const userSchema = z.object({
 });
 type UserForm = z.infer<typeof userSchema>;
 
-function UserSheet({ id, onClose }: { id: string | "new"; onClose: () => void }) {
+function UserModal({ id, onClose }: { id: string | "new"; onClose: () => void }) {
   const isNew = id === "new";
   const user = useQuery({ queryKey: ["user", id], queryFn: () => api.get<UserDetail>(`/users/${id}`), enabled: !isNew, staleTime: 0 });
   const roles = useQuery({ queryKey: ["roles", "options"], queryFn: () => api.page<RoleRow>("/roles?pageSize=100") });
   const error = user.error ?? roles.error;
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-        <SheetHeader className="border-b"><SheetTitle>{isNew ? "Add user" : (user.data?.name ?? "User")}</SheetTitle><SheetDescription>{isNew ? "They will get an email to set a password." : (user.data?.email ?? "Loading details")}</SheetDescription></SheetHeader>
-        {error ? <ErrorState error={error} onRetry={() => { void user.refetch(); void roles.refetch(); }} />
-          : roles.data && (isNew || user.data) ? <UserEditor user={user.data} roles={roles.data} onClose={onClose} /> : <div className="p-4"><FormSkeleton rows={5} /></div>}
-      </SheetContent>
-    </Sheet>
+    <Modal title={isNew ? "Add user" : (user.data?.name ?? "User")} description={isNew ? "They will get an email to set a password." : (user.data?.email ?? "Loading details")} onClose={onClose}>
+      {error ? <ErrorState error={error} onRetry={() => { void user.refetch(); void roles.refetch(); }} />
+        : roles.data && (isNew || user.data) ? <UserEditor user={user.data} roles={roles.data} onClose={onClose} /> : <ModalBody><FormSkeleton rows={5} /></ModalBody>}
+    </Modal>
   );
 }
 function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<RoleRow>; onClose: () => void }) {
@@ -59,6 +56,7 @@ function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<R
     resolver: zodResolver(editsRoles ? userSchema.extend({ roleIds: z.array(z.string()).min(1, "Choose at least one role") }) : userSchema),
     defaultValues: { name: user?.name ?? "", email: user?.email ?? "", phone: user?.phone ?? "", roleIds: current },
   });
+  useModalForm({ dirty: formState.isDirty, busy: formState.isSubmitting });
   const submit = handleSubmit(async ({ roleIds, ...values }) => {
     const details = { ...values, phone: values.phone || null };
     try {
@@ -79,9 +77,9 @@ function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<R
   });
   const options = roles.rows.filter((r) => r.isActive || current.includes(r.id)).filter((r) => !["Parent", "Student"].includes(r.name)).map((r) => ({ value: r.id, label: r.name, description: r.description }));
   return (
-    <FormLimits schema={userSchema}><form onSubmit={(e) => void submit(e)} noValidate className="flex min-h-0 flex-1 flex-col">
-      <fieldset disabled={!editable} className="flex-1 space-y-4 overflow-y-auto p-4">
-        <TextField control={control} name="name" label="Full name" required />
+    <FormLimits schema={userSchema}><ModalForm onSubmit={(e) => void submit(e)}>
+      <ModalBody><fieldset disabled={!editable} className="grid items-start gap-4 sm:grid-cols-2 [&>:nth-child(n+4)]:col-span-full">
+        <TextField control={control} name="name" label="Full name" required className="col-span-full" />
         <TextField control={control} name="email" label="Email" type="email" required hint="Used to sign in" />
         <TextField control={control} name="phone" label="Phone" type="tel" />
         {editsRoles ? <CheckboxGroupField control={control} name="roleIds" label="Roles" required options={options} hint="Permissions from every role are combined." />
@@ -92,12 +90,12 @@ function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<R
             <ul className="mt-2 columns-2 gap-4 text-xs text-secondary-foreground">{user.permissions.map((p) => <li key={p} className="break-words">{p}</li>)}</ul>
           </details>
         )}
-      </fieldset>
-      <SheetFooter className="flex-row justify-end border-t">
-        <Button type="button" variant="outline" onClick={onClose}>{editable ? "Cancel" : "Close"}</Button>
+      </fieldset></ModalBody>
+      <ModalFooter>
+        <ModalClose>{editable ? "Cancel" : "Close"}</ModalClose>
         {editable && <LoadingButton type="submit" loading={formState.isSubmitting}>{user ? "Save changes" : "Add user"}</LoadingButton>}
-      </SheetFooter>
-    </form></FormLimits>
+      </ModalFooter>
+    </ModalForm></FormLimits>
   );
 }
 export function UsersPage({ embedded }: { embedded?: boolean }) {
@@ -133,7 +131,7 @@ export function UsersPage({ embedded }: { embedded?: boolean }) {
     <>
       {embedded ? <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Users</h3>{add}</div> : <PageHeader title="Users" description="People who can sign in to your school" actions={add} />}
       <CommonDataGrid config={config} embedded={embedded} />
-      {open && <UserSheet id={open} onClose={() => setOpen(undefined)} />}
+      {open && <UserModal id={open} onClose={() => setOpen(undefined)} />}
       {statusFor && <ConfirmDialog open onOpenChange={(o) => !o && setStatusFor(undefined)} destructive={deactivating}
         title={`${deactivating ? "Deactivate" : "Activate"} ${statusFor.name}?`} confirmLabel={deactivating ? "Deactivate" : "Activate"}
         description={deactivating ? "They will be signed out everywhere and cannot sign in until you activate them again." : "They will be able to sign in with their existing password."}

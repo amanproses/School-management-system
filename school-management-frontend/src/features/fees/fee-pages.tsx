@@ -9,18 +9,18 @@ import { CommonDataGrid } from "@/components/data-grid/common-data-grid";
 import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { EmptyState, StatusBadge } from "@/components/feedback/states";
 import { LookupField } from "@/components/forms/lookup-field";
-import { FormSheet, formSchema } from "@/components/forms/record-form";
+import { FormModal, formSchema } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { asOptions, sessionField, studentLookup } from "@/features/records/people-fields";
-import { BillTransportSheet } from "@/features/transport/transport-pages";
+import { BillTransportModal } from "@/features/transport/transport-pages";
 import { localToday } from "@/lib/format";
 import { ResourcePage, type Resource } from "@/features/resources/resource-page";
 import { amountText, choice, optionalText, requiredDate, requiredText } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { InvoiceSheet, PaymentSheet } from "./sheets";
+import { InvoiceModal, PaymentModal } from "./sheets";
 import { invoiceStatuses, methods, useFeeRefresh } from "./shared";
 import { FamilyFees, StudentAccount } from "./student-account";
 
@@ -56,10 +56,10 @@ export function InvoicesPage() {
     <>
       <PageHeader title="Fees and invoices" description="Every amount billed to students" actions={can("fee.create") && <><Button size="sm" variant="outline" onClick={() => setOpen("transport")}><Bus /> Bill transport</Button><Button size="sm" variant="outline" onClick={() => setOpen("charge")}><Plus /> Add charge</Button><Button size="sm" onClick={() => setOpen("generate")}><FileStack /> Create invoices</Button></>} />
       <CommonDataGrid config={config} />
-      {open === "generate" ? <FormSheet title="Create invoices" description="Creates one invoice for each student and installment. Students who already have them are skipped." groups={[{ fields: [{ name: "structureId", label: "Fee structure", required: true, source: { endpoint: "/fee-setup/structures", label: (r) => `${String(r.className)}, ${String(r.name)} (${String(r.sessionName)})` } }] }]} schema={generateSchema} submitLabel="Create invoices" onClose={close} onSubmit={async (v) => { const { created, skipped } = await api.post<{ created: number; skipped: number }>("/fees/invoices/generate", v); if (created) toast.success(`${created} invoices created${skipped ? `, ${skipped} already there` : ""}`); else toast.info("Every student already has these invoices"); await refresh(); }} />
-        : open === "charge" ? <FormSheet title="Add charge" description="A single invoice for one student, for example for a trip." groups={[{ fields: [{ name: "studentId", label: "Student", lookup: studentLookup, required: true }, { name: "title", label: "For", required: true }, { name: "categoryId", label: "Fee category", required: true, source: { endpoint: "/fee-setup/categories" } }, { name: "amount", label: "Amount", required: true }, { name: "dueOn", label: "Due", kind: "date", required: true, min: localToday }] }]} schema={chargeSchema} submitLabel="Add charge" onClose={close} onSubmit={async ({ categoryId, amount, ...v }) => { await api.post("/fees/invoices", { ...v, items: [{ categoryId, amount }] }); toast.success("Charge added"); await refresh(); }} />
-          : open === "transport" ? <BillTransportSheet onClose={close} />
-          : open && <InvoiceSheet id={open} onClose={close} />}
+      {open === "generate" ? <FormModal title="Create invoices" description="Creates one invoice for each student and installment. Students who already have them are skipped." groups={[{ fields: [{ name: "structureId", label: "Fee structure", required: true, source: { endpoint: "/fee-setup/structures", label: (r) => `${String(r.className)}, ${String(r.name)} (${String(r.sessionName)})` } }] }]} schema={generateSchema} submitLabel="Create invoices" onClose={close} onSubmit={async (v) => { const { created, skipped } = await api.post<{ created: number; skipped: number }>("/fees/invoices/generate", v); if (created) toast.success(`${created} invoices created${skipped ? `, ${skipped} already there` : ""}`); else toast.info("Every student already has these invoices"); await refresh(); }} />
+        : open === "charge" ? <FormModal title="Add charge" description="A single invoice for one student, for example for a trip." groups={[{ fields: [{ name: "studentId", label: "Student", lookup: studentLookup, required: true }, { name: "title", label: "For", required: true }, { name: "categoryId", label: "Fee category", required: true, source: { endpoint: "/fee-setup/categories" } }, { name: "amount", label: "Amount", required: true }, { name: "dueOn", label: "Due", kind: "date", required: true, min: localToday }] }]} schema={chargeSchema} submitLabel="Add charge" onClose={close} onSubmit={async ({ categoryId, amount, ...v }) => { await api.post("/fees/invoices", { ...v, items: [{ categoryId, amount }] }); toast.success("Charge added"); await refresh(); }} />
+          : open === "transport" ? <BillTransportModal onClose={close} />
+          : open && <InvoiceModal id={open} onClose={close} />}
     </>
   );
 }
@@ -74,7 +74,7 @@ export function PaymentsPage() {
     module: "refunds", title: "Refunds", endpoint: "/fees/refunds", defaultSort: "createdAt:desc", empty: { title: "No refunds" },
     columns: [{ key: "receiptNumber", header: "Receipt", type: "text", width: 120 }, { key: "fullName", header: "Student", type: "text", width: 210 }, { key: "amount", header: "Amount", type: "money", width: 140 }, { key: "status", header: "Status", type: "enum", width: 120, options: asOptions(["pending", "processed", "failed"]), render: (r) => <StatusBadge status={String(r.status)} /> }, { key: "reason", header: "Reason", type: "text", width: 260 }, { key: "createdAt", header: "Date", type: "datetime", width: 180 }],
   }), []);
-  return <><PageHeader title="Payments" description="Money received, with its receipts" />{can("fee.refund") ? <Tabs defaultValue="payments"><TabsList><TabsTrigger value="payments">Payments</TabsTrigger><TabsTrigger value="refunds">Refunds</TabsTrigger></TabsList><TabsContent value="payments"><CommonDataGrid config={config} /></TabsContent><TabsContent value="refunds"><CommonDataGrid config={refunds} embedded /></TabsContent></Tabs> : <CommonDataGrid config={config} />}{open && <PaymentSheet id={open} onClose={() => setOpen(undefined)} />}</>;
+  return <><PageHeader title="Payments" description="Money received, with its receipts" />{can("fee.refund") ? <Tabs defaultValue="payments"><TabsList><TabsTrigger value="payments">Payments</TabsTrigger><TabsTrigger value="refunds">Refunds</TabsTrigger></TabsList><TabsContent value="payments"><CommonDataGrid config={config} /></TabsContent><TabsContent value="refunds"><CommonDataGrid config={refunds} embedded /></TabsContent></Tabs> : <CommonDataGrid config={config} />}{open && <PaymentModal id={open} onClose={() => setOpen(undefined)} />}</>;
 }
 const kinds = [{ value: "percent", label: "Percentage" }, { value: "amount", label: "Fixed amount per invoice" }];
 const discounts: Resource<GridRow> = {

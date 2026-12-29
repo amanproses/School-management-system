@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { PageSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
 import { FileLinks, FileList } from "@/components/forms/file-list";
-import { FormSheet, formSchema, type FormField } from "@/components/forms/record-form";
+import { FormModal, formSchema, type FormField } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Facts, Panel } from "@/features/records/panels";
@@ -35,21 +35,23 @@ const editSchema = formSchema(z.object(shape).refine(ordered, order));
 const createSchema = formSchema(z.object({ ...shape, target: choice("a class and subject") }).refine(ordered, order));
 const fields: FormField[] = [{ name: "title", label: "Title", required: true, wide: true }, { name: "instructions", label: "Instructions", kind: "multiline" }, { name: "assignedOn", label: "Given on", kind: "date", required: true, hint: "Students see it from this day" }, { name: "dueOn", label: "Due", kind: "date", required: true, min: (v) => v.assignedOn as string }, { name: "maxMarks", label: "Marks", hint: "Leave empty for feedback only" }, { name: "allowLate", label: "Accept late work", kind: "switch" }];
 
-function HomeworkSheet({ record, onClose }: { record?: Homework; onClose: () => void }) {
+const changed = (files: StoredFile[], before: Parameters<typeof stored>[0] = []) => files.map((f) => f.id).join() !== stored(before).map((f) => f.id).join();
+
+function HomeworkModal({ record, onClose }: { record?: Homework; onClose: () => void }) {
   const client = useQueryClient();
   const [files, setFiles] = useState<StoredFile[]>(() => stored(record?.files ?? []));
   const targets = useQuery({ queryKey: ["homework-targets"], enabled: !record, queryFn: () => api.get<Target[]>("/homework/targets") });
   const options = (targets.data ?? []).flatMap((t) => t.subjects.map((s) => ({ value: `${t.id}|${s.id}`, label: `${t.label}, ${s.name}` })));
   const target: FormField = { name: "target", label: "Class and subject", kind: "select", options, required: true, wide: true, hint: targets.error ? "The choices could not be loaded. Close and try again." : targets.data && !options.length ? "You have no subjects assigned in the current session" : undefined };
   return (
-    <FormSheet wide title={record ? "Edit homework" : "Give homework"} description={record ? record.title : "Everyone in the section can see it."} groups={[{ fields: record ? fields : [target, ...fields] }]} schema={record ? editSchema : createSchema} record={record && { ...record, maxMarks: plainMarks(record.maxMarks) }} defaults={{ assignedOn: localToday(), allowLate: true }} submitLabel={record ? "Save changes" : "Give homework"} onClose={onClose} aliases={{ sectionId: "target", subjectId: "target" }}
+    <FormModal size="md" dirty={changed(files, record?.files)} title={record ? "Edit homework" : "Give homework"} description={record ? record.title : "Everyone in the section can see it."} groups={[{ fields: record ? fields : [target, ...fields] }]} schema={record ? editSchema : createSchema} record={record && { ...record, maxMarks: plainMarks(record.maxMarks) }} defaults={{ assignedOn: localToday(), allowLate: true }} submitLabel={record ? "Save changes" : "Give homework"} onClose={onClose} aliases={{ sectionId: "target", subjectId: "target" }}
       onSubmit={async ({ target: chosen, ...v }) => {
         const body = { ...v, fileIds: files.map((f) => f.id) };
         const [sectionId, subjectId] = String(chosen).split("|");
         if (record) await api.patch(`/homework/${record.id}`, body); else await api.post("/homework", { ...body, sectionId, subjectId });
         toast.success(record ? "Changes saved" : "Homework given");
         await Promise.all([["grid", "/homework"], ["homework"]].map((queryKey) => client.invalidateQueries({ queryKey })));
-      }}><FileList category="homework" files={files} onChange={setFiles} /></FormSheet>
+      }}><FileList category="homework" files={files} onChange={setFiles} /></FormModal>
   );
 }
 export function HomeworkPage() {
@@ -60,12 +62,12 @@ export function HomeworkPage() {
     module: "homework", title: "Homework", endpoint: "/homework", defaultSort: "dueOn:desc", onRowOpen: (r) => router.push(`/app/homework/${r.id}`), empty: { title: "No homework yet" },
     columns: [{ key: "title", header: "Title", type: "text", width: 240, pinned: "start" }, { key: "subjectName", header: "Subject", type: "text", width: 160 }, { key: "className", header: "Class", type: "text", width: 110 }, { key: "sectionName", header: "Section", type: "text", width: 100 }, { key: "dueOn", header: "Due", type: "date", width: 130 }, { key: "assignedOn", header: "Given on", type: "date", width: 130 }, { key: "teacherName", header: "Given by", type: "text", width: 180 }, { key: "maxMarks", header: "Marks", type: "number", width: 90, hidden: true }],
   }), [router]);
-  return <><PageHeader title="Homework" description="Tasks, submissions and feedback" actions={can("homework.create") && <Button size="sm" onClick={() => setOpen(true)}><Plus /> Give homework</Button>} /><CommonDataGrid config={config} />{open && <HomeworkSheet onClose={() => setOpen(false)} />}</>;
+  return <><PageHeader title="Homework" description="Tasks, submissions and feedback" actions={can("homework.create") && <Button size="sm" onClick={() => setOpen(true)}><Plus /> Give homework</Button>} /><CommonDataGrid config={config} />{open && <HomeworkModal onClose={() => setOpen(false)} />}</>;
 }
 const Result = ({ work, max }: { work: Submission | null; max: string | null }) => !work ? <StatusBadge status="none" label="Not submitted" /> : <span className="flex items-center gap-2">{work.marks !== null && <span className="text-sm font-medium tabular-nums">{plainMarks(work.marks)} / {plainMarks(max)}</span>}{work.isLate && <StatusBadge status="late" />}<StatusBadge status={work.status} /></span>;
 const Answer = ({ work }: { work: Submission }) => <div className="space-y-3 text-sm">{work.answer && <p className="whitespace-pre-wrap">{work.answer}</p>}{work.files.length > 0 && <FileLinks files={stored(work.files)} />}<p className="text-xs text-muted-foreground">Sent {formatDateTime(work.submittedAt)}</p></div>;
 
-function ReviewSheet({ row, max, onClose }: { row: Work; max: string | null; onClose: () => void }) {
+function ReviewModal({ row, max, onClose }: { row: Work; max: string | null; onClose: () => void }) {
   const client = useQueryClient();
   const work = row.submission!;
   const schema = useMemo(() => formSchema(z.object({ status: choice("a result"), marks: optionalMark.default(null), feedback: optionalText(2000) }).superRefine((v, ctx) => {
@@ -74,18 +76,18 @@ function ReviewSheet({ row, max, onClose }: { row: Work; max: string | null; onC
     if (v.status === "graded" && max !== null && Number(v.marks) > Number(max)) ctx.addIssue({ code: "custom", path: ["marks"], message: `Not more than ${Number(max)}` });
   })), [max]);
   return (
-    <FormSheet title="Review work" description={row.fullName} schema={schema} submitLabel="Save review" onClose={onClose} defaults={{ status: "graded", marks: plainMarks(work.marks), feedback: work.feedback }}
+    <FormModal title="Review work" description={row.fullName} schema={schema} submitLabel="Save review" onClose={onClose} defaults={{ status: "graded", marks: plainMarks(work.marks), feedback: work.feedback }}
       groups={[{ fields: [{ name: "status", label: "Result", kind: "select", options: [{ value: "graded", label: max === null ? "Accept" : "Give marks" }, { value: "returned", label: "Return for changes" }], required: true }, ...(max === null ? [] : [{ name: "marks", label: `Marks out of ${Number(max)}`, required: true, max: Number(max), showIf: (v: Record<string, unknown>) => v.status === "graded" }]), { name: "feedback", label: "Feedback", kind: "multiline" }] }]}
       onSubmit={async (v) => { await api.post(`/homework/submissions/${work.id}/review`, max === null ? { ...v, marks: null } : v); toast.success("Review saved"); await client.invalidateQueries({ queryKey: ["homework"] }); }}>
       <section className="rounded-lg border p-3"><h2 className="mb-2 text-sm font-semibold">Submitted work</h2><Answer work={work} /></section>
-    </FormSheet>
+    </FormModal>
   );
 }
 const submitSchema = formSchema(z.object({ answer: z.string().trim().max(20_000) }));
-function SubmitSheet({ homework, work, onClose }: { homework: Homework; work: Submission | null; onClose: () => void }) {
+function SubmitModal({ homework, work, onClose }: { homework: Homework; work: Submission | null; onClose: () => void }) {
   const client = useQueryClient();
   const [files, setFiles] = useState<StoredFile[]>(() => stored(work?.files ?? []));
-  return <FormSheet wide title={work ? "Change your work" : "Submit work"} description={homework.title} groups={[{ fields: [{ name: "answer", label: "Answer", kind: "multiline", hint: "Write here, attach files, or both" }] }]} schema={submitSchema} defaults={{ answer: work?.answer ?? "" }} submitLabel="Submit" onClose={onClose} onSubmit={async (v) => { await api.put(`/homework/${homework.id}/submission`, { ...v, fileIds: files.map((f) => f.id) }); toast.success("Work submitted"); await client.invalidateQueries({ queryKey: ["homework"] }); }}><FileList category="submission" files={files} onChange={setFiles} /></FormSheet>;
+  return <FormModal size="md" dirty={changed(files, work?.files)} title={work ? "Change your work" : "Submit work"} description={homework.title} groups={[{ fields: [{ name: "answer", label: "Answer", kind: "multiline", hint: "Write here, attach files, or both" }] }]} schema={submitSchema} defaults={{ answer: work?.answer ?? "" }} submitLabel="Submit" onClose={onClose} onSubmit={async (v) => { await api.put(`/homework/${homework.id}/submission`, { ...v, fileIds: files.map((f) => f.id) }); toast.success("Work submitted"); await client.invalidateQueries({ queryKey: ["homework"] }); }}><FileList category="submission" files={files} onChange={setFiles} /></FormModal>;
 }
 export function HomeworkDetail({ id }: { id: string }) {
   const router = useRouter();
@@ -118,9 +120,9 @@ export function HomeworkDetail({ id }: { id: string }) {
           </Panel>
         ))}
       </div>
-      {open === "edit" && <HomeworkSheet record={h} onClose={close} />}
-      {open === "submit" && <SubmitSheet homework={h} work={mine?.submission ?? null} onClose={close} />}
-      {typeof open === "object" && <ReviewSheet row={open} max={h.maxMarks} onClose={close} />}
+      {open === "edit" && <HomeworkModal record={h} onClose={close} />}
+      {open === "submit" && <SubmitModal homework={h} work={mine?.submission ?? null} onClose={close} />}
+      {typeof open === "object" && <ReviewModal row={open} max={h.maxMarks} onClose={close} />}
       {open === "delete" && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Delete ${h.title}?`} description={sent.length ? `${sent.length} students already submitted work. They will no longer see it.` : "Students will no longer see it."} confirmLabel="Delete" onConfirm={async () => { await api.delete(`/homework/${id}`); await client.invalidateQueries({ queryKey: ["grid", "/homework"] }); router.push("/app/homework"); }} />}
     </>
   );

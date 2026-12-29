@@ -8,12 +8,12 @@ import { CommonDataGrid } from "@/components/data-grid/common-data-grid";
 import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { FormSkeleton, LoadingButton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
-import { FormSheet, formSchema } from "@/components/forms/record-form";
+import { FormModal, formSchema } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Modal, ModalBody, ModalClose, ModalFooter } from "@/components/ui/modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { asOptions } from "@/features/records/people-fields";
 import { StatusPicker } from "@/features/records/status-picker";
@@ -33,19 +33,19 @@ function useRefresh() {
   const client = useQueryClient();
   return () => Promise.all([["attendance-day"], ["attendance-sections"], ["grid", "/attendance"], ["student-attendance"], ["attendance-corrections"]].map((queryKey) => client.invalidateQueries({ queryKey })));
 }
-function CorrectionSheet({ target, onClose }: { target: Correcting; onClose: () => void }) {
+function CorrectionModal({ target, onClose }: { target: Correcting; onClose: () => void }) {
   const refresh = useRefresh();
-  return <FormSheet title="Correct attendance" description={`${target.name}, ${formatDate(target.date)}. Saved as ${humanize(target.status).toLowerCase()}. The change and its reason stay on record.`} groups={[{ fields: [{ name: "status", label: "Correct status", kind: "select", options: asOptions(statuses.filter((s) => s !== target.status)), required: true }, { name: "reason", label: "Reason", kind: "multiline", required: true }] }]} schema={correctionSchema} submitLabel="Save correction" onClose={onClose} onSubmit={async (v) => { await api.post(`/attendance/${target.id}/corrections`, v); toast.success("Attendance corrected"); await refresh(); }} />;
+  return <FormModal title="Correct attendance" description={`${target.name}, ${formatDate(target.date)}. Saved as ${humanize(target.status).toLowerCase()}. The change and its reason stay on record.`} groups={[{ fields: [{ name: "status", label: "Correct status", kind: "select", options: asOptions(statuses.filter((s) => s !== target.status)), required: true }, { name: "reason", label: "Reason", kind: "multiline", required: true }] }]} schema={correctionSchema} submitLabel="Save correction" onClose={onClose} onSubmit={async (v) => { await api.post(`/attendance/${target.id}/corrections`, v); toast.success("Attendance corrected"); await refresh(); }} />;
 }
-function HistorySheet({ target, onClose }: { target: Correcting; onClose: () => void }) {
+function HistoryModal({ target, onClose }: { target: Correcting; onClose: () => void }) {
   const { data, error, refetch } = useQuery({ queryKey: ["attendance-corrections", target.id], queryFn: () => api.get<{ id: string; fromStatus: string; toStatus: string; reason: string; createdAt: string; user: { name: string } | null }[]>(`/attendance/${target.id}/corrections`) });
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-        <SheetHeader className="border-b"><SheetTitle>{target.name}</SheetTitle><SheetDescription>{formatDate(target.date)}, {humanize(target.status).toLowerCase()}</SheetDescription></SheetHeader>
-        {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !data ? <div className="p-4"><FormSkeleton rows={2} /></div> : !data.length ? <EmptyState icon={History} title="Never corrected" description="The status is the one first saved." /> : <ol className="divide-y overflow-y-auto">{data.map((c) => <li key={c.id} className="space-y-1 px-4 py-3 text-sm"><p className="flex items-center gap-2"><StatusBadge status={c.fromStatus} /> to <StatusBadge status={c.toStatus} /></p><p>{c.reason}</p><p className="text-xs text-muted-foreground">{c.user?.name}, {formatDateTime(c.createdAt)}</p></li>)}</ol>}
-      </SheetContent>
-    </Sheet>
+    <Modal size="sm" title={target.name} description={`${formatDate(target.date)}, ${humanize(target.status).toLowerCase()}`} onClose={onClose}>
+      <ModalBody className="p-0">
+        {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !data ? <div className="p-4"><FormSkeleton rows={2} /></div> : !data.length ? <EmptyState icon={History} title="Never corrected" description="The status is the one first saved." /> : <ol className="divide-y">{data.map((c) => <li key={c.id} className="space-y-1 px-4 py-3 text-sm"><p className="flex items-center gap-2"><StatusBadge status={c.fromStatus} /> to <StatusBadge status={c.toStatus} /></p><p>{c.reason}</p><p className="text-xs text-muted-foreground">{c.user?.name}, {formatDateTime(c.createdAt)}</p></li>)}</ol>}
+      </ModalBody>
+      <ModalFooter><ModalClose /></ModalFooter>
+    </Modal>
   );
 }
 function DaySheet({ section, date, saved }: { section: SectionRow; date: string; saved: Row[] }) {
@@ -75,7 +75,7 @@ function DaySheet({ section, date, saved }: { section: SectionRow; date: string;
         </li>
       ))}</ul>
       {open.length > 0 && <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t bg-card px-4 py-3"><Button size="sm" variant="outline" onClick={() => setMarks((m) => Object.fromEntries(open.map((r) => [r.id, m[r.id] ?? "present"])))}>Mark the rest present</Button><span className="flex items-center gap-3 text-sm text-muted-foreground">{chosen.length} of {open.length} chosen<LoadingButton size="sm" loading={busy} disabled={!chosen.length} onClick={() => void save()}>Save attendance</LoadingButton></span></div>}
-      {correcting && <CorrectionSheet target={correcting} onClose={() => setCorrecting(undefined)} />}
+      {correcting && <CorrectionModal target={correcting} onClose={() => setCorrecting(undefined)} />}
     </div>
   );
 }
@@ -115,7 +115,7 @@ function RecordsTab() {
       rowActions: [{ label: "Correct", icon: PencilLine, permission: "attendance.correct", onSelect: show("correct") }, { label: "History", icon: History, onSelect: show("history") }],
     };
   }, []);
-  return <><CommonDataGrid config={config} />{open && (open.kind === "correct" ? <CorrectionSheet target={open.target} onClose={() => setOpen(undefined)} /> : <HistorySheet target={open.target} onClose={() => setOpen(undefined)} />)}</>;
+  return <><CommonDataGrid config={config} />{open && (open.kind === "correct" ? <CorrectionModal target={open.target} onClose={() => setOpen(undefined)} /> : <HistoryModal target={open.target} onClose={() => setOpen(undefined)} />)}</>;
 }
 function PortalAttendance() {
   const { data, error, refetch } = useQuery({ queryKey: ["grid", "/students", "own"], queryFn: async () => (await api.page<{ id: string; fullName: string }>("/students?pageSize=100")).rows });

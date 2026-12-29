@@ -5,9 +5,9 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { messageOf } from "@/lib/api";
 import { LoadingButton } from "./loaders";
 
-interface Props { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: ReactNode; confirmLabel: string; destructive?: boolean; onConfirm: () => Promise<unknown> }
+interface Props { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: ReactNode; confirmLabel: string; cancelLabel?: string; destructive?: boolean; onConfirm: () => Promise<unknown> }
 /** Stays open on failure, so the user sees the reason and can retry or cancel. */
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, destructive, onConfirm }: Props) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel = "Cancel", destructive, onConfirm }: Props) {
   const [busy, setBusy] = useState(false);
   const confirm = async () => {
     setBusy(true);
@@ -28,7 +28,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>
           <LoadingButton loading={busy} variant={destructive ? "destructive" : "default"} onClick={() => void confirm()}>{confirmLabel}</LoadingButton>
         </AlertDialogFooter>
       </AlertDialogContent>

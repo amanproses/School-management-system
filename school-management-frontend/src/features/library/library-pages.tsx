@@ -10,7 +10,7 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { PageSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
-import { FormSheet, formSchema, type FormField, type Values } from "@/components/forms/record-form";
+import { FormModal, formSchema, type FormField, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Facts, Panel } from "@/features/records/panels";
@@ -49,9 +49,9 @@ const issueFields: FormField[] = [
   { name: "note", label: "Note" },
 ];
 /** Lends one copy. Without `copy`, the user picks any copy that is on the shelf. */
-function IssueSheet({ copy, title, onClose, onDone }: { copy?: BookCopyRow; title?: string; onClose: () => void; onDone: () => Promise<unknown> }) {
+function IssueModal({ copy, title, onClose, onDone }: { copy?: BookCopyRow; title?: string; onClose: () => void; onDone: () => Promise<unknown> }) {
   return (
-    <FormSheet title={copy ? `Issue ${copy.accessionNumber}` : "Issue book"} description={title ?? "Choose a copy on the shelf and who borrows it."} schema={copy ? issueSchemas.thisCopy : issueSchemas.anyCopy} defaults={{ borrowerType: "student", dueOn: addDays(localToday(), 14) }} submitLabel="Issue book" onClose={onClose} aliases={{ borrowerId: "studentId" }}
+    <FormModal title={copy ? `Issue ${copy.accessionNumber}` : "Issue book"} description={title ?? "Choose a copy on the shelf and who borrows it."} schema={copy ? issueSchemas.thisCopy : issueSchemas.anyCopy} defaults={{ borrowerType: "student", dueOn: addDays(localToday(), 14) }} submitLabel="Issue book" onClose={onClose} aliases={{ borrowerId: "studentId" }}
       groups={[{ fields: copy ? issueFields : [{ name: "copyId", label: "Book copy", lookup: availableCopies, required: true }, ...issueFields] }]}
       onSubmit={async ({ studentId, employeeId, ...v }) => { await api.post("/library/issues", { ...v, borrowerId: v.borrowerType === "student" ? studentId : employeeId, ...(copy ? { copyId: copy.id } : {}) }); toast.success("Book issued"); await onDone(); }}
     />
@@ -99,7 +99,7 @@ export function LibraryPage() {
       <PageHeader title="Library" description="Catalogue, copies and availability" actions={can("library.manage") && <><Button size="sm" variant="outline" onClick={() => setOpen("categories")}><Tags /> Categories</Button><Button size="sm" onClick={() => setOpen("book")}><Plus /> Add book</Button></>} />
       <CommonDataGrid config={config} />
       {open === "book" && (
-        <FormSheet wide title="Add book" description="Add a title and, if you have them, its copies." schema={bookSchema} defaults={{ copies: "1" }} submitLabel="Add book" onClose={() => setOpen(undefined)}
+        <FormModal size="md" title="Add book" description="Add a title and, if you have them, its copies." schema={bookSchema} defaults={{ copies: "1" }} submitLabel="Add book" onClose={() => setOpen(undefined)}
           groups={[{ fields: [...bookFields, { name: "copies", label: "Copies to add", kind: "number", required: true, hint: "Each copy gets its own number" }] }]}
           onSubmit={async (v) => { const saved = await api.post<{ id: string }>("/library/books", v); toast.success("Book added"); await client.invalidateQueries({ queryKey: ["grid"] }); router.push(`/app/library/${saved.id}`); }}
         />
@@ -159,17 +159,17 @@ export function BookDetailPage({ id }: { id: string }) {
           </Panel>
         )}
       </div>
-      {open === "edit" && <FormSheet wide title="Edit book" description={b.title} groups={[{ fields: bookFields }]} schema={editSchema} record={b as unknown as Values} submitLabel="Save changes" onClose={close} onSubmit={async (v) => { await api.patch(`/library/books/${id}`, v); toast.success("Changes saved"); await refresh(); }} />}
+      {open === "edit" && <FormModal size="md" title="Edit book" description={b.title} groups={[{ fields: bookFields }]} schema={editSchema} record={b as unknown as Values} submitLabel="Save changes" onClose={close} onSubmit={async (v) => { await api.patch(`/library/books/${id}`, v); toast.success("Changes saved"); await refresh(); }} />}
       {open === "delete" && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Delete ${b.title}?`} description="The book leaves the catalogue. Its lending history is kept. A book with issued copies cannot be deleted." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/library/books/${id}`); toast.success("Book deleted"); await client.invalidateQueries({ queryKey: ["grid"] }); router.push("/app/library"); }} />}
       {open === "copies" && (
-        <FormSheet title="Add copies" description={b.title} schema={copiesSchema} defaults={{ count: "1", accessionPrefix: "ACC" }} submitLabel="Add copies" onClose={close}
+        <FormModal title="Add copies" description={b.title} schema={copiesSchema} defaults={{ count: "1", accessionPrefix: "ACC" }} submitLabel="Add copies" onClose={close}
           groups={[{ fields: [{ name: "count", label: "Number of copies", kind: "number", required: true }, { name: "accessionPrefix", label: "Number starts with", required: true }, { name: "conditionNote", label: "Condition" }] }]}
           onSubmit={async (v) => { await api.post(`/library/books/${id}/copies`, v); toast.success("Copies added"); await refresh(); }}
         />
       )}
-      {typeof open === "object" && "issue" in open && <IssueSheet copy={open.issue} title={b.title} onClose={close} onDone={refresh} />}
+      {typeof open === "object" && "issue" in open && <IssueModal copy={open.issue} title={b.title} onClose={close} onDone={refresh} />}
       {typeof open === "object" && "copy" in open && (
-        <FormSheet title={`Change ${open.copy.accessionNumber}`} description="Lost and damaged copies cannot be lent." schema={copySchema} record={{ ...open.copy }} submitLabel="Save changes" onClose={close}
+        <FormModal title={`Change ${open.copy.accessionNumber}`} description="Lost and damaged copies cannot be lent." schema={copySchema} record={{ ...open.copy }} submitLabel="Save changes" onClose={close}
           groups={[{ fields: [{ name: "status", label: "Status", kind: "select", options: asOptions(["available", "damaged", "lost"]), required: true }, { name: "conditionNote", label: "Condition" }] }]}
           onSubmit={async (v) => { await api.patch(`/library/copies/${open.copy.id}`, v); toast.success("Copy updated"); await refresh(); }}
         />
@@ -208,9 +208,9 @@ export function IssuesPage() {
     <>
       <PageHeader title="Issued books" description={staff ? "Issue, return and track overdue books" : "Your borrowed books"} actions={staff && <Button size="sm" onClick={() => setIssuing(true)}><BookPlus /> Issue book</Button>} />
       <CommonDataGrid config={config} />
-      {issuing && <IssueSheet onClose={() => setIssuing(false)} onDone={refresh} />}
+      {issuing && <IssueModal onClose={() => setIssuing(false)} onDone={refresh} />}
       {returning && (
-        <FormSheet title="Return book" description={`${String(returning.title)} (${String(returning.accessionNumber)}), due ${formatDate(String(returning.dueOn))}`} schema={returnSchema} defaults={{ returnedOn: localToday(), fineAmount: "0.00" }} submitLabel="Save return" onClose={() => setReturning(undefined)}
+        <FormModal title="Return book" description={`${String(returning.title)} (${String(returning.accessionNumber)}), due ${formatDate(String(returning.dueOn))}`} schema={returnSchema} defaults={{ returnedOn: localToday(), fineAmount: "0.00" }} submitLabel="Save return" onClose={() => setReturning(undefined)}
           groups={[{ fields: [
             { name: "returnedOn", label: "Return date", kind: "date", required: true, min: String(returning.issuedOn), max: localToday },
             { name: "fineAmount", label: "Fine", required: true, hint: "0 if there is none" },

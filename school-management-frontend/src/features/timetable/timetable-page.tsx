@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
 import { Pick } from "@/components/forms/pick";
-import { FormSheet, formSchema, useOptions, type Values } from "@/components/forms/record-form";
+import { FormModal, formSchema, useOptions, type Values } from "@/components/forms/record-form";
 import type { GridRow } from "@/components/data-grid/types";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ const periods: Resource<GridRow> = {
 };
 const lessonSchema = formSchema(z.object({ subjectId: choice("a subject"), employeeId: optionalChoice, roomId: optionalChoice }));
 
-function LessonSheet({ slot, view, classId, sessionId, onClose }: { slot: Slot; view: View; classId: string; sessionId: string; onClose: () => void }) {
+function LessonModal({ slot, view, classId, sessionId, onClose }: { slot: Slot; view: View; classId: string; sessionId: string; onClose: () => void }) {
   const client = useQueryClient();
   const [removing, setRemoving] = useState(false);
   const subjects = useQuery({ queryKey: ["class-subjects", classId], queryFn: () => api.get<{ subjectId: string; subject: { name: string } }[]>(`/academics/classes/${classId}/subjects`) });
@@ -46,11 +46,11 @@ function LessonSheet({ slot, view, classId, sessionId, onClose }: { slot: Slot; 
   const where = `${view.label}, ${DAYS[slot.day - 1]}, ${slot.period.name}`;
   if (removing && lesson) return <ConfirmDialog open onOpenChange={(o) => !o && setRemoving(false)} destructive title="Remove this lesson?" description={`${lesson.subject.name}. ${where}.`} confirmLabel="Remove" onConfirm={async () => { await api.delete(`/timetable/entries/${lesson.id}`); await refresh(); onClose(); }} />;
   return (
-    <FormSheet title={lesson ? "Edit lesson" : "Add lesson"} description={where} schema={lessonSchema} submitLabel={lesson ? "Save changes" : "Add lesson"} onClose={onClose} defaults={{ subjectId: lesson?.subjectId, employeeId: lesson?.employeeId, roomId: lesson?.roomId }}
+    <FormModal title={lesson ? "Edit lesson" : "Add lesson"} description={where} schema={lessonSchema} submitLabel={lesson ? "Save changes" : "Add lesson"} onClose={onClose} defaults={{ subjectId: lesson?.subjectId, employeeId: lesson?.employeeId, roomId: lesson?.roomId }}
       groups={[{ fields: [{ name: "subjectId", label: "Subject", kind: "select", options: (subjects.data ?? []).map((s) => ({ value: s.subjectId, label: s.subject.name })), required: true, hint: subjects.data?.length === 0 ? "Add subjects to this class first" : undefined }, { name: "employeeId", label: "Teacher", lookup: teacherLookup, chosenLabel: lesson?.employee?.fullName, hint: "Leave empty to use the teacher assigned to the subject" }, { name: "roomId", label: "Room", source: { endpoint: "/academics/rooms" } }] }]}
       onSubmit={async (v) => { if (lesson) await api.patch(`/timetable/entries/${lesson.id}`, v); else await api.post("/timetable/entries", { ...v, sessionId, sectionId: view.id, dayOfWeek: slot.day, periodId: slot.period.id }); toast.success("Timetable saved"); await refresh(); }}>
       {lesson && <Button type="button" variant="destructive" size="sm" onClick={() => setRemoving(true)}>Remove lesson</Button>}
-    </FormSheet>
+    </FormModal>
   );
 }
 function WeekGrid({ week, view, onEdit }: { week: Week; view: View; onEdit?: (slot: Slot) => void }) {
@@ -108,7 +108,7 @@ function WeekTab() {
       {(kinds.length > 1 || list.length > 1) && <div className="grid max-w-xl gap-3 sm:grid-cols-2">{kinds.length > 1 && <Pick label="Show" value={kind} options={kinds} onChange={(v) => { setKind(v); setId(""); }} />}{(kind !== "mine" || list.length > 1) && <Pick label={kind === "mine" ? "Child" : kinds.find((k) => k.value === kind)!.label} value={item?.value ?? ""} options={list} onChange={setId} />}</div>}
       {!view ? <EmptyState title={`Choose a ${kind}`} description="Its week is shown here." /> : !week.data ? <FormSkeleton rows={6} /> : !week.data.session ? <EmptyState title="No current session" description="Set the current session under Sessions first." /> : !week.data.periods.length ? <EmptyState title="No periods yet" description={can("timetable.manage") ? "Add the periods of the school day first." : "The school has not published a timetable yet."} />
         : <WeekGrid key={view.id} week={week.data} view={view} onEdit={kind === "section" && classId && can("timetable.manage") ? setSlot : undefined} />}
-      {slot && view && classId && week.data?.session && <LessonSheet slot={slot} view={view} classId={classId} sessionId={week.data.session.id} onClose={() => setSlot(undefined)} />}
+      {slot && view && classId && week.data?.session && <LessonModal slot={slot} view={view} classId={classId} sessionId={week.data.session.id} onClose={() => setSlot(undefined)} />}
     </div>
   );
 }

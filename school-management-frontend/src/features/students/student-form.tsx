@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { z } from "zod";
-import { FormSheet, formSchema, RecordForm, type FieldGroup, type Values } from "@/components/forms/record-form";
+import { FormModal, formSchema, RecordForm, type FieldGroup, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { addressFields, addressShape, parentLookup, personFields, personShape, relations, sectionField, sessionField } from "@/features/records/people-fields";
 import { choice, optionalChoice, optionalDate, optionalEmail, optionalPhone, optionalText, phoneText } from "@/features/resources/schemas";
@@ -50,6 +50,6 @@ export function NewStudentPage() {
   );
 }
 const editSchema = formSchema(z.object(profileShape));
-export const EditStudentSheet = ({ student, onClose, onDone }: { student: Values; onClose: () => void; onDone: () => Promise<unknown> }) => (
-  <FormSheet wide title="Edit student" description={String(student.fullName)} groups={profileGroups} schema={editSchema} record={student} submitLabel="Save changes" onClose={onClose} onSubmit={async (v) => { await api.patch(`/students/${String(student.id)}`, v); toast.success("Changes saved"); await onDone(); }} />
+export const EditStudentModal = ({ student, onClose, onDone }: { student: Values; onClose: () => void; onDone: () => Promise<unknown> }) => (
+  <FormModal size="lg" title="Edit student" description={String(student.fullName)} groups={profileGroups} schema={editSchema} record={student} submitLabel="Save changes" onClose={onClose} onSubmit={async (v) => { await api.patch(`/students/${String(student.id)}`, v); toast.success("Changes saved"); await onDone(); }} />
 );

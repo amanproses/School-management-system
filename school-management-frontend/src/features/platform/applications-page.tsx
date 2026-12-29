@@ -1,7 +1,7 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -12,7 +12,7 @@ import { ErrorState, StatusBadge } from "@/components/feedback/states";
 import { FormLimits, SelectField, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Modal, ModalBody, ModalClose, ModalFooter, ModalForm, useModalForm } from "@/components/ui/modal";
 import { useOptions } from "@/components/forms/record-form";
 import { choice, codeText } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
@@ -25,10 +25,11 @@ const rejectSchema = z.object({ reason: z.string().trim().min(5, "Explain why, s
 const suggestCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9 ]/g, "").split(" ").filter(Boolean).slice(0, 2).join("-").slice(0, 20);
 
 const useDone = (onClose: () => void) => { const client = useQueryClient(); return async () => { await Promise.all([client.invalidateQueries({ queryKey: ["grid"] }), client.invalidateQueries({ queryKey: ["platform-dashboard"] })]); onClose(); }; };
-function ApproveForm({ app, onClose, onReject }: { app: Application; onClose: () => void; onReject: () => void }) {
+function ApproveForm({ app, facts, onClose, onReject }: { app: Application; facts: ReactNode; onClose: () => void; onReject: () => void }) {
   const done = useDone(onClose);
   const plans = useOptions({ endpoint: "/platform/plans" });
   const { control, handleSubmit, setError, formState } = useForm<z.infer<typeof approveSchema>>({ resolver: zodResolver(approveSchema), defaultValues: { code: suggestCode(app.schoolName), planId: "" } });
+  useModalForm({ dirty: formState.isDirty, busy: formState.isSubmitting });
   const submit = handleSubmit(async (v) => {
     try {
       const res = await api.post<{ invitationSent: boolean }>(`/platform/registrations/${app.id}/approve`, v);
@@ -37,45 +38,42 @@ function ApproveForm({ app, onClose, onReject }: { app: Application; onClose: ()
     } catch (e) { showFormError(e, setError, ["code", "planId"]); }
   });
   return (
-    <FormLimits schema={approveSchema}><form onSubmit={(e) => void submit(e)} noValidate>
-      <div className="space-y-4 p-4">
+    <FormLimits schema={approveSchema}><ModalForm onSubmit={(e) => void submit(e)}>
+      <ModalBody className="space-y-4">
+        {facts}
         {app.adminEmailInUse && <p role="alert" className="rounded-md border border-warning/25 bg-warning/8 px-3 py-2 text-sm text-warning">{app.adminEmail} already has an account, so approval will fail. Ask the school to apply with another administrator email.</p>}
         <TextField control={control} name="code" label="School code" required hint="Short and unique. It cannot be changed later." /><SelectField control={control} name="planId" label="Plan" required options={plans.data ?? []} />
-      </div>
-      <SheetFooter className="flex-row justify-end border-t"><Button type="button" variant="outline" onClick={onReject}>Reject instead</Button><LoadingButton type="submit" loading={formState.isSubmitting} disabled={app.adminEmailInUse}>Approve school</LoadingButton></SheetFooter>
-    </form></FormLimits>
+      </ModalBody>
+      <ModalFooter><ModalClose /><Button type="button" variant="outline" onClick={onReject}>Reject instead</Button><LoadingButton type="submit" loading={formState.isSubmitting} disabled={app.adminEmailInUse}>Approve school</LoadingButton></ModalFooter>
+    </ModalForm></FormLimits>
   );
 }
-function RejectForm({ app, onClose, onBack }: { app: Application; onClose: () => void; onBack: () => void }) {
+function RejectForm({ app, facts, onClose, onBack }: { app: Application; facts: ReactNode; onClose: () => void; onBack: () => void }) {
   const done = useDone(onClose);
   const { control, handleSubmit, setError, formState } = useForm<z.infer<typeof rejectSchema>>({ resolver: zodResolver(rejectSchema), defaultValues: { reason: "" } });
+  useModalForm({ dirty: formState.isDirty, busy: formState.isSubmitting });
   const submit = handleSubmit(async (v) => {
     try { await api.post(`/platform/registrations/${app.id}/reject`, v); toast.success("Application rejected"); await done(); } catch (e) { showFormError(e, setError, ["reason"]); }
   });
   return (
-    <FormLimits schema={rejectSchema}><form onSubmit={(e) => void submit(e)} noValidate>
-      <div className="p-4"><TextField control={control} name="reason" label="Reason" required multiline hint="This text is emailed to the applicant." /></div>
-      <SheetFooter className="flex-row justify-end border-t"><Button type="button" variant="outline" onClick={onBack}>Back</Button><LoadingButton type="submit" variant="destructive" loading={formState.isSubmitting}>Reject application</LoadingButton></SheetFooter>
-    </form></FormLimits>
+    <FormLimits schema={rejectSchema}><ModalForm onSubmit={(e) => void submit(e)}>
+      <ModalBody className="space-y-4">{facts}<TextField control={control} name="reason" label="Reason" required multiline hint="This text is emailed to the applicant." /></ModalBody>
+      <ModalFooter><Button type="button" variant="outline" onClick={onBack}>Back</Button><LoadingButton type="submit" variant="destructive" loading={formState.isSubmitting}>Reject application</LoadingButton></ModalFooter>
+    </ModalForm></FormLimits>
   );
 }
-function ApplicationSheet({ id, onClose }: { id: string; onClose: () => void }) {
+function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) {
   const { can } = useSession();
   const [rejecting, setRejecting] = useState(false);
   const { data: app, error, refetch } = useQuery({ queryKey: ["application", id], queryFn: () => api.get<Application>(`/platform/registrations/${id}`), staleTime: 0 });
   const rows = app && ([["School email", app.schoolEmail], ["School phone", app.schoolPhone], ["Address", [app.addressLine, app.city, app.state, app.postalCode].filter(Boolean).join(", ")], ["Board", app.board], ["Students", app.expectedStudents], ["Administrator", app.adminName], ["Administrator email", app.adminEmail], ["Administrator phone", app.adminPhone], ["Received", formatDateTime(app.createdAt)], ["Rejection reason", app.reviewNote]] as const).filter(([, v]) => v);
+  const facts = app && rows && <dl className="divide-y border-b text-sm"><div className="flex justify-between py-2"><dt className="text-muted-foreground">Status</dt><dd><StatusBadge status={app.status} /></dd></div>{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 text-right break-words">{v}</dd></div>)}</dl>;
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-        <SheetHeader className="border-b"><SheetTitle>{app?.schoolName ?? "Application"}</SheetTitle><SheetDescription>School application</SheetDescription></SheetHeader>
-        {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !app || !rows ? <div className="p-4"><FormSkeleton rows={6} /></div> : (
-          <div className="overflow-y-auto">
-            <dl className="divide-y border-b px-4 text-sm"><div className="flex justify-between py-2"><dt className="text-muted-foreground">Status</dt><dd><StatusBadge status={app.status} /></dd></div>{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 text-right break-words">{v}</dd></div>)}</dl>
-            {app.status === "pending" && can("platform.registrations.review") && (rejecting ? <RejectForm app={app} onClose={onClose} onBack={() => setRejecting(false)} /> : <ApproveForm app={app} onClose={onClose} onReject={() => setRejecting(true)} />)}
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+    <Modal title={app?.schoolName ?? "Application"} description="School application" onClose={onClose}>
+      {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !app || !rows ? <ModalBody><FormSkeleton rows={6} /></ModalBody>
+        : app.status !== "pending" || !can("platform.registrations.review") ? <><ModalBody>{facts}</ModalBody><ModalFooter><ModalClose /></ModalFooter></>
+        : rejecting ? <RejectForm app={app} facts={facts} onClose={onClose} onBack={() => setRejecting(false)} /> : <ApproveForm app={app} facts={facts} onClose={onClose} onReject={() => setRejecting(true)} />}
+    </Modal>
   );
 }
 export function ApplicationsPage() {
@@ -87,5 +85,5 @@ export function ApplicationsPage() {
       { key: "city", header: "City", type: "text", width: 130 }, { key: "expectedStudents", header: "Students", type: "number", width: 110 }, { key: "adminName", header: "Administrator", type: "text", width: 180 }, { key: "adminEmail", header: "Administrator email", type: "text", width: 230 }, { key: "createdAt", header: "Received", type: "datetime", width: 180 }, { key: "reviewedAt", header: "Reviewed", type: "datetime", width: 180, hidden: true },
     ],
   }));
-  return <><PageHeader title="School applications" description="Review schools that want to join" /><CommonDataGrid config={config} />{open && <ApplicationSheet id={open} onClose={() => setOpen(undefined)} />}</>;
+  return <><PageHeader title="School applications" description="Review schools that want to join" /><CommonDataGrid config={config} />{open && <ApplicationModal id={open} onClose={() => setOpen(undefined)} />}</>;
 }
