@@ -22,7 +22,11 @@ export const sequelize = new Sequelize(env.DB_NAME, env.DB_USER, env.DB_PASSWORD
   port: env.DB_PORT,
   dialect: 'mysql',
   // MySQL 8 asks for its public key on the first sign-in after a restart. That is only safe to accept when nobody can sit in between.
-  dialectOptions: { allowPublicKeyRetrieval: ['127.0.0.1', '::1', 'localhost'].includes(env.DB_HOST) },
+  dialectOptions: {
+    allowPublicKeyRetrieval: ['127.0.0.1', '::1', 'localhost'].includes(env.DB_HOST),
+    // "encrypt" accepts a self-signed certificate, so use it only inside a private network. Over the internet, use "verify".
+    ...(env.DB_SSL !== 'off' && { ssl: { rejectUnauthorized: env.DB_SSL === 'verify' } }),
+  },
   timezone: '+00:00',
   logging: env.LOG_LEVEL === 'debug' ? (sql) => logger.debug(sql) : false,
   pool: { max: env.DB_POOL_MAX, min: 0, acquire: 20_000, idle: 10_000 },
