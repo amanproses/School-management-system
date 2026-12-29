@@ -23,8 +23,9 @@ const schema = z
     JWT_SECRET: z.string().min(32),
     ACCESS_TOKEN_MINUTES: z.coerce.number().default(15),
     REFRESH_TOKEN_DAYS: z.coerce.number().default(7),
-    MAIL_DRIVER: z.enum(['log', 'smtp']).default('log'),
+    MAIL_DRIVER: z.enum(['log', 'smtp', 'resend']).default('log'),
     MAIL_FROM: z.string().default('School Platform <no-reply@example.test>'),
+    RESEND_API_KEY: optional,
     SMTP_HOST: optional,
     SMTP_PORT: z.preprocess(blank, z.coerce.number().int().default(1025)),
     SMTP_USER: optional,
@@ -52,7 +53,11 @@ const schema = z
     if (v.STORAGE_DRIVER === 's3' && (!v.S3_BUCKET || !v.S3_REGION))
       ctx.addIssue({ code: 'custom', path: ['S3_BUCKET'], message: 'S3_BUCKET and S3_REGION are required for s3' });
     if (v.NODE_ENV === 'production' && v.MAIL_DRIVER === 'log')
-      ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVER'], message: 'Production needs MAIL_DRIVER=smtp' });
+      ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVER'], message: 'Production needs MAIL_DRIVER=smtp or resend' });
+    if (v.MAIL_DRIVER === 'resend' && !v.RESEND_API_KEY)
+      ctx.addIssue({ code: 'custom', path: ['RESEND_API_KEY'], message: 'RESEND_API_KEY is required for resend' });
+    if (v.MAIL_DRIVER === 'resend' && v.MAIL_FROM.includes('example.test'))
+      ctx.addIssue({ code: 'custom', path: ['MAIL_FROM'], message: 'Set MAIL_FROM to an address on the domain verified in Resend' });
   });
 
 const parsed = schema.safeParse(process.env);
