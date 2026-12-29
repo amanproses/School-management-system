@@ -28,11 +28,12 @@ function refreshSession() {
   return refreshing;
 }
 
-async function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
+async function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<Response> {
   const isForm = body instanceof FormData;
   const attempt = () =>
     fetch(`${BASE}${path}`, {
       method,
+      signal,
       headers: { "X-CSRF-Token": csrf(), ...(body !== undefined && !isForm ? { "Content-Type": "application/json" } : {}), ...headers },
       body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
     });
@@ -59,6 +60,22 @@ export const api = {
   page: async <T>(path: string): Promise<Page<T>> => {
     const json = (await (await send("GET", path)).json()) as { data: T[]; meta: PageMeta };
     return { rows: json.data, meta: json.meta };
+  },
+  /** For answers that arrive in parts, with one JSON value on each line. */
+  stream: async function* <T>(path: string, body: unknown, signal: AbortSignal): AsyncGenerator<T> {
+    const reader = (await send("POST", path, body, {}, signal)).body!.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = "";
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        const lines = (rest + (value ?? "")).split("\n");
+        rest = done ? "" : lines.pop()!;
+        for (const line of lines) if (line.trim()) yield JSON.parse(line) as T;
+        if (done) return;
+      }
+    } finally {
+      void reader.cancel().catch(() => {});
+    }
   },
   download: async (path: string) => {
     const res = await send("GET", path);

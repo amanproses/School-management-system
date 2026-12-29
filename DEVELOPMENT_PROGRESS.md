@@ -16,6 +16,7 @@
 | 8 Library, transport, announcements, notifications, reports | Done. Workflows 7 and 8 pass in the browser on desktop and mobile |
 | 9 Test and optimize | Done. Production builds, lint, typecheck, unit, integration and E2E suites pass |
 | 10 Deployment | Skipped by decision of the owner, 2026-12-28 |
+| 11 AI assistant | In progress. Route runner and read-only tools done. Not connected to an AI service, no endpoint, no screen yet |
 
 Last full check: 415 backend tests (12 files), 24 frontend unit tests (3 files), 39 Playwright browser tests passed (1 more skipped on mobile by design), backend compiled build and frontend production build (`66/66` routes) pass with zero lint or type errors. API docs refreshed (`349` endpoints).
 
@@ -40,6 +41,7 @@ Demo accounts: `<role>@greenfield.test` and `<role>@riverside.test`, for example
 
 - Every route is made with `createRouter()` and must state its access. `tests/integration/routes.test.ts` fails until a new route prefix with an id adds a school A record.
 - Simple records use `crudRoutes()` in the API and a `Resource` with `ResourcePage` in the interface.
+- Assistant tools are in `modules/assistant`. They read through `callRoute()` and `summarizeRoute()`, which apply the access check, validation and record scope of the real route. `datasets.ts` lists every field the assistant may read, so a new column stays hidden until it is added there.
 - Platform context has no school filter. Platform code that reads tenant tables must say which rows it wants, as `within()` does in `users.service.ts`.
 - Transactions propagate by themselves. Use `inTransaction()`, not `sequelize.transaction()`.
 - The connection uses READ COMMITTED so that reads after a row lock see committed data.

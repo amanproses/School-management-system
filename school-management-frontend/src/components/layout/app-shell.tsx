@@ -14,6 +14,7 @@ import { fileUrl, messageOf } from "@/lib/api";
 import { humanize, initials } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { AssistantPanel } from "./assistant-panel";
 import { CommandSearch } from "./command-search";
 import { closestHref, placeOf, platformNavigation, schoolNavigation, visibleNavigation } from "./navigation";
 import { NotificationBell } from "./notification-bell";
@@ -269,6 +270,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
           <Breadcrumbs />
           <CommandSearch />
+          <AssistantPanel />
           <ThemeToggle />
           <NotificationBell />
           <ProfileMenu />

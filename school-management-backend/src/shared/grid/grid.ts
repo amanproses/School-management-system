@@ -66,7 +66,7 @@ export type GridQuery = z.output<typeof gridQuerySchema>;
 
 const snake = (s: string) => s.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
 /** Builds a column reference from the server-side definition only. Client input never reaches this. */
-function columnOf(def: GridDefinition, key: string) {
+export function columnOf(def: GridDefinition, key: string) {
   const parts = (def.fields[key]!.path ?? key).split('.');
   const attribute = snake(parts.pop()!);
   return col(`${parts.length ? parts.join('->') : def.model.name}.${attribute}`);
@@ -145,7 +145,8 @@ function toOrder(def: GridDefinition, allowed: Set<string>, sort: string) {
 export const pick = (row: Record<string, unknown>, path: string) =>
   path.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown> | null | undefined)?.[k], row) ?? null;
 
-export async function runGrid(def: GridDefinition, query: GridQuery, auth: AuthContext, scope?: WhereOptions) {
+/** The rows a query means. Lists, exports and totals all use this, so they always count the same records. */
+export function gridWhere(def: GridDefinition, query: Pick<GridQuery, 'filter' | 'search'>, auth: AuthContext, scope?: WhereOptions): WhereOptions {
   const keys = visibleFields(def, auth);
   const allowed = new Set(keys);
   const conditions: WhereOptions[] = [];
@@ -156,7 +157,13 @@ export async function runGrid(def: GridDefinition, query: GridQuery, auth: AuthC
     const targets = keys.filter((k) => def.fields[k]!.searchable);
     conditions.push({ [Op.or]: targets.map((k) => whereFn(columnOf(def, k), pattern as never)) } as WhereOptions);
   }
-  const where = { [Op.and]: conditions } as WhereOptions;
+  return { [Op.and]: conditions } as WhereOptions;
+}
+
+export async function runGrid(def: GridDefinition, query: GridQuery, auth: AuthContext, scope?: WhereOptions) {
+  const keys = visibleFields(def, auth);
+  const allowed = new Set(keys);
+  const where = gridWhere(def, query, auth, scope);
   const [total, records] = await Promise.all([
     def.model.count({ where, include: def.include }),
     def.model.findAll({

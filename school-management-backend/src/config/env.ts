@@ -3,6 +3,9 @@ import { z } from 'zod';
 const blank = (v: unknown) => (v === '' ? undefined : v);
 const optional = z.preprocess(blank, z.string().optional());
 
+/** The assistant reads school records, so its AI must run on this computer or in the same private network. */
+const isPrivateHost = (url: string) => URL.canParse(url) && /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(new URL(url).hostname);
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -38,6 +41,11 @@ const schema = z
     SUPER_ADMIN_EMAIL: optional,
     SUPER_ADMIN_PASSWORD: optional,
     DEMO_PASSWORD: optional,
+    ASSISTANT_ENABLED: z.preprocess(blank, z.stringbool().default(false)),
+    ASSISTANT_URL: z.preprocess(blank, z.url().default('http://127.0.0.1:11434').refine(isPrivateHost, 'Must be this computer or a private network address')),
+    ASSISTANT_MODEL: z.preprocess(blank, z.string().default('qwen3.5:4b').refine((m) => !/cloud$/i.test(m), 'Cloud models send school records to another company')),
+    ASSISTANT_CONTEXT: z.preprocess(blank, z.coerce.number().int().min(4096).default(8192)),
+    ASSISTANT_TIMEOUT_SECONDS: z.preprocess(blank, z.coerce.number().int().min(10).max(1800).default(300)),
   })
   .superRefine((v, ctx) => {
     if (v.STORAGE_DRIVER === 's3' && (!v.S3_BUCKET || !v.S3_REGION))

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import supertest from 'supertest';
 import { createApp } from '../../src/app.ts';
 import { School, User, UserRole } from '../../src/database/models/index.ts';
@@ -8,8 +9,8 @@ import { provisionSchoolRoles, syncPlatformRole } from '../../src/shared/rbac/pr
 export const app = createApp();
 export const PASSWORD = 'Correct-horse-9';
 const passwordHash = hashPassword(PASSWORD);
-let counter = 0;
-export const unique = (prefix: string) => `${prefix}${process.pid}${++counter}`;
+/** Random, because test files share a database and the system gives the same process id to more than one of them. */
+export const unique = (prefix: string) => `${prefix}${randomBytes(6).toString('hex')}`;
 
 export async function makeSchool(name = 'Test School') {
   const code = unique('S');

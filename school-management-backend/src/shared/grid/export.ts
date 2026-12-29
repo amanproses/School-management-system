@@ -8,8 +8,9 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth-context.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, unprocessable } from '../errors.ts';
-import type { ApiRouter } from '../http/router.ts';
+import { readAs, type ApiRouter } from '../http/router.ts';
 import type { Permission } from '../rbac/catalogue.ts';
+import { summarize, type SummaryQuery } from './summary.ts';
 import { gridQuerySchema, runGrid, visibleFields, type GridDefinition, type GridField, type GridQuery } from './grid.ts';
 
 const require = createRequire(import.meta.url);
@@ -111,10 +112,20 @@ interface GridRouteOptions {
   permission: Permission | readonly Permission[];
   scope?: (auth: AuthContext) => WhereOptions | undefined | Promise<WhereOptions | undefined>;
 }
+/** Every grid by the address of its list. */
+export const gridRegistry = new Map<string, { def: GridDefinition; options: GridRouteOptions }>();
+/** Counts and totals over a grid, with the access check and record scope of its list. */
+export async function summarizeRoute(auth: AuthContext, path: string, query: SummaryQuery) {
+  const grid = gridRegistry.get(path);
+  if (!grid) throw new Error(`No grid at ${path}`);
+  const { access, permission, scope } = grid.options;
+  return readAs(auth, { access, permission }, async () => summarize(grid.def, query, auth, await scope?.(auth)));
+}
 /** Adds the list endpoint and its export, sharing one definition and one record scope. */
 export function gridRoutes(r: ApiRouter, path: string, def: GridDefinition, options: GridRouteOptions) {
   const { access, permission, scope } = options;
   const base = path === '/' ? '' : path;
+  gridRegistry.set(`${r.prefix}${base}`, { def, options });
   r.get(path, { access, permission, query: gridQuerySchema }, async ({ query, auth }) => runGrid(def, query, auth, await scope?.(auth)));
   r.get(`${base}/export`, { access, permission, query: exportQuery }, async ({ query, auth, res }) => {
     if (access === 'school' && !auth.can('reports.export')) throw forbidden('You do not have permission to export data');
