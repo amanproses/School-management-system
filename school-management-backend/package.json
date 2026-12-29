@@ -59,6 +59,7 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "prettier": "^3.10.3",
+    "railway": "^3.26.0",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "typescript": "~6.0",

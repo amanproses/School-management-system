@@ -18,6 +18,7 @@ const schema = z
     DB_NAME: z.string().min(1),
     DB_USER: z.string().min(1),
     DB_PASSWORD: z.string(),
+    DB_SSL: z.preprocess(blank, z.enum(['off', 'encrypt', 'verify']).default('off')),
     DB_POOL_MAX: z.coerce.number().int().default(10),
     JWT_SECRET: z.string().min(32),
     ACCESS_TOKEN_MINUTES: z.coerce.number().default(15),
