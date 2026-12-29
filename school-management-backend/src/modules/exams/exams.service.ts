@@ -6,7 +6,7 @@ import type { GradeBand } from '../../database/models/exams.ts';
 import { audit } from '../../shared/audit.ts';
 import type { AuthContext } from '../../shared/auth-context.ts';
 import { found, unprocessable } from '../../shared/errors.ts';
-import { onlySent, optionalId } from '../../shared/person.ts';
+import { dateSchema, onlySent, optionalId } from '../../shared/person.ts';
 import { isPortal, portalPlacements } from '../students/student-scope.ts';
 
 const STANDARD: GradeBand[] = [['A1', 91, 'Outstanding'], ['A2', 81, 'Excellent'], ['B1', 71, 'Very good'], ['B2', 61, 'Good'], ['C1', 51, 'Fair'], ['C2', 41, 'Satisfactory'], ['D', 33, 'Needs work'], ['E', 0, 'Needs improvement']].map(([grade, from, remark]) => ({ grade: String(grade), from: Number(from), remark: String(remark) }));
@@ -26,7 +26,7 @@ const ownClasses = async (auth: AuthContext) => {
   const places = await portalPlacements(auth);
   return places.length ? (await Section.findAll({ where: { id: places.map((p) => p.sectionId) } })).map((s) => s.classId) : [];
 };
-const fields = { name: z.string().trim().min(1, 'Enter a name').max(120), examTypeId: z.uuid('Choose a type'), gradeScaleId: optionalId, startsOn: z.iso.date('Choose a date'), endsOn: z.iso.date('Choose a date'), classIds: z.array(z.uuid()).min(1, 'Choose at least one class').max(60) };
+const fields = { name: z.string().trim().min(1, 'Enter a name').max(120), examTypeId: z.uuid('Choose a type'), gradeScaleId: optionalId, startsOn: dateSchema('Choose a date'), endsOn: dateSchema('Choose a date'), classIds: z.array(z.uuid()).min(1, 'Choose at least one class').max(60) };
 export const createSchema = z.object({ sessionId: z.uuid('Choose a session'), ...fields });
 export const updateSchema = z.object(fields).partial();
 
@@ -89,7 +89,7 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:00)?$/, 'Enter a time')
 const mark = z.union([z.string(), z.number()]).transform(String).refine((v) => /^\d{1,4}(\.\d{1,2})?$/.test(v), 'Enter marks such as 100');
 export const papersSchema = z.object({
   classId: z.uuid(),
-  papers: z.array(z.object({ subjectId: z.uuid('Choose a subject'), date: z.iso.date('Choose a date'), startsAt: time, endsAt: time, roomId: optionalId, maxMarks: mark.refine((v) => Number(v) > 0, 'More than 0'), passMarks: mark })
+  papers: z.array(z.object({ subjectId: z.uuid('Choose a subject'), date: dateSchema('Choose a date'), startsAt: time, endsAt: time, roomId: optionalId, maxMarks: mark.refine((v) => Number(v) > 0, 'More than 0'), passMarks: mark })
     .refine((p) => p.endsAt > p.startsAt, { path: ['endsAt'], message: 'Must be after the start' }).refine((p) => Number(p.passMarks) <= Number(p.maxMarks), { path: ['passMarks'], message: 'Not more than the maximum' })).max(40),
 });
 /** Sets the papers of one class. Once marks entry is open only dates, times and rooms may still change. */

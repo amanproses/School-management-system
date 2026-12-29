@@ -27,6 +27,8 @@ function DaySheet({ date, saved }: { date: string; saved: Row[] }) {
   const [rows, setRows] = useState(saved);
   const [busy, setBusy] = useState(false);
   const changed = rows.filter((r, i) => r.status && key(r) !== key(saved[i]!));
+  const badTimes = (r: Row) => Boolean(r.checkIn && r.checkOut && r.checkOut.slice(0, 5) <= r.checkIn.slice(0, 5));
+  const wrong = changed.find(badTimes);
   const set = (id: string, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const mark = can("employee_attendance.mark");
   const save = async () => {
@@ -44,10 +46,10 @@ function DaySheet({ date, saved }: { date: string; saved: Row[] }) {
         <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
           <span className="min-w-40 flex-1 text-sm"><span className="block font-medium">{r.fullName}</span><span className="text-xs text-muted-foreground">{r.employeeCode}</span></span>
           <StatusPicker label={`Status of ${r.fullName}`} options={statuses} value={r.status} disabled={!mark} onChange={(status) => set(r.id, { status })} />
-          <span className="flex gap-3"><span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden>In</span><Input type="time" className="h-7 w-28" aria-label={`Check-in of ${r.fullName}`} disabled={!mark} value={r.checkIn?.slice(0, 5) ?? ""} onChange={(e) => set(r.id, { checkIn: e.target.value || null })} /></span><span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden>Out</span><Input type="time" className="h-7 w-28" aria-label={`Check-out of ${r.fullName}`} disabled={!mark} value={r.checkOut?.slice(0, 5) ?? ""} onChange={(e) => set(r.id, { checkOut: e.target.value || null })} /></span></span>
+          <span className="flex gap-3"><span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden>In</span><Input type="time" className="h-7 w-28" aria-label={`Check-in of ${r.fullName}`} disabled={!mark} value={r.checkIn?.slice(0, 5) ?? ""} onChange={(e) => set(r.id, { checkIn: e.target.value || null })} /></span><span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden>Out</span><Input type="time" className="h-7 w-28" aria-label={`Check-out of ${r.fullName}`} min={r.checkIn?.slice(0, 5)} aria-invalid={badTimes(r) || undefined} disabled={!mark} value={r.checkOut?.slice(0, 5) ?? ""} onChange={(e) => set(r.id, { checkOut: e.target.value || null })} /></span></span>
         </li>
       ))}</ul>
-      {mark && <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t bg-card px-4 py-3"><Button size="sm" variant="outline" onClick={() => setRows((all) => all.map((r) => (r.status ? r : { ...r, status: "present" })))}>Mark the rest present</Button><span className="flex items-center gap-3 text-sm text-muted-foreground">{changed.length > 0 && `${changed.length} not saved`}<LoadingButton size="sm" loading={busy} disabled={!changed.length} onClick={() => void save()}>Save attendance</LoadingButton></span></div>}
+      {mark && <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t bg-card px-4 py-3"><Button size="sm" variant="outline" onClick={() => setRows((all) => all.map((r) => (r.status ? r : { ...r, status: "present" })))}>Mark the rest present</Button><span className="flex items-center gap-3 text-sm text-muted-foreground">{wrong ? <span role="alert" className="text-destructive">{wrong.fullName}: check-out must be after check-in</span> : changed.length > 0 && `${changed.length} not saved`}<LoadingButton size="sm" loading={busy} disabled={!changed.length || Boolean(wrong)} onClick={() => void save()}>Save attendance</LoadingButton></span></div>}
     </div>
   );
 }

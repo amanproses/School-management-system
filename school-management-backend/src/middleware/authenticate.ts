@@ -6,6 +6,7 @@ import { sequelize } from '../database/connection.ts';
 import { RefreshToken, School, User } from '../database/models/index.ts';
 import { AuthContext } from '../shared/auth-context.ts';
 import { runAsPlatform } from '../shared/context.ts';
+import { subscriptionOf } from '../shared/plan-limits.ts';
 import { forbidden, unauthorized } from '../shared/errors.ts';
 import type { Permission } from '../shared/rbac/catalogue.ts';
 import { csrfFor, safeEqual } from '../shared/tokens.ts';
@@ -63,11 +64,17 @@ export function verifyCsrf(req: Request, auth: AuthContext) {
   if (!safeEqual(req.get('x-csrf-token') ?? '', csrfFor(auth.sessionId))) throw forbidden('Security token is missing or invalid', 'CSRF');
 }
 
-/** The school always comes from the user's own row, never from the request. */
-export async function verifyTenant(auth: AuthContext) {
+/**
+ * The school always comes from the user's own row, never from the request.
+ * After the subscription ends the school can still read its records, but `changing` requests are refused.
+ */
+export async function verifyTenant(auth: AuthContext, changing = false) {
   if (!auth.schoolId) throw forbidden('This area is for school users', 'NOT_A_SCHOOL_USER');
-  const school = await School.findByPk(auth.schoolId, { attributes: ['id', 'status'] });
+  const school = await School.findByPk(auth.schoolId, { attributes: ['id', 'status', 'timezone'] });
   if (school?.status !== 'active') throw forbidden('This school account is suspended', 'SCHOOL_SUSPENDED');
+  if (changing && (await subscriptionOf(school.id, school.timezone))?.ended)
+    throw forbidden('The subscription of this school has ended. Records can be read but not changed until it is renewed.', 'SUBSCRIPTION_ENDED');
+  return { timezone: school.timezone };
 }
 
 export function authorizePermission(auth: AuthContext, required: Permission | readonly Permission[]) {

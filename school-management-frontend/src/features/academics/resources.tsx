@@ -16,7 +16,7 @@ const subjectTypes = [{ value: "theory", label: "Theory" }, { value: "practical"
 export const sessions: Resource<GridRow> = {
   key: "sessions", title: "Academic sessions", singular: "Session", description: "School years. Records such as attendance and fees belong to a session.", endpoint: "/academics/sessions", manage, defaultSort: "startsOn:desc",
   columns: [nameColumn, { key: "startsOn", header: "Starts", type: "date", width: 130 }, { key: "endsOn", header: "Ends", type: "date", width: 130 }, { key: "isCurrent", header: "Current", type: "boolean", width: 110, render: (r) => (r.isCurrent ? <StatusBadge status="active" label="Current" /> : null) }],
-  fields: [{ ...name, hint: "For example 2026-27" }, { name: "startsOn", label: "Starts on", kind: "date", required: true }, { name: "endsOn", label: "Ends on", kind: "date", required: true }],
+  fields: [{ ...name, hint: "For example 2026-27" }, { name: "startsOn", label: "Starts on", kind: "date", required: true }, { name: "endsOn", label: "Ends on", kind: "date", required: true, min: (v) => v.startsOn as string }],
   schema: z.object({ name: requiredText("a name", 60), startsOn: requiredDate, endsOn: requiredDate }).refine((v) => v.endsOn > v.startsOn, { path: ["endsOn"], message: "Must be after the start date" }) as never,
   defaults: {}, emptyHint: "Add the current school year first.",
 };

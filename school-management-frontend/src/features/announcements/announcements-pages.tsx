@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Plus, Send, Trash2 } from "lucide-react";
+import { Archive, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -10,104 +10,123 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { PageSkeleton } from "@/components/feedback/loaders";
 import { ErrorState, StatusBadge } from "@/components/feedback/states";
-import { FormSheet, formSchema } from "@/components/forms/record-form";
+import { FormSheet, formSchema, type FormField, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/features/records/panels";
 import { asOptions } from "@/features/records/people-fields";
 import { choice, optionalDate, requiredText } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
-import { formatDate, formatDateTime, humanize } from "@/lib/format";
+import { formatDate, formatDateTime, humanize, localToday } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
-const announcementSchema = formSchema(z.object({
-  title: requiredText("a title", 180),
-  body: requiredText("a message", 10_000),
-  category: choice("a category"),
-  expiresOn: optionalDate,
-  publish: z.boolean(),
-}));
+interface Target { targetType: "role" | "class" | "section" | "user"; targetId: string | null; targetRole: string | null; label?: string }
+interface AnnouncementDetail { id: string; title: string; body: string; category: string; status: string; targetAll: boolean; sendEmail: boolean; publishedAt: string | null; expiresOn: string | null; createdAt: string; author: { name: string } | null; targets?: Target[] }
+interface Audience { roles: { code: string; name: string }[]; classes: { id: string; name: string }[]; sections: { id: string; name: string }[] }
 
-export function AnnouncementsPage() {
+const categories = asOptions(["general", "academic", "event", "holiday", "urgent"]);
+const noticeShape = { title: requiredText("a title", 180), body: requiredText("a message", 10_000), category: choice("a category"), expiresOn: optionalDate };
+const picked = z.array(z.string());
+const sentSchema = formSchema(z.object(noticeShape));
+const draftSchema = formSchema(z.object({ ...noticeShape, audience: z.string(), roles: picked, classes: picked, sections: picked, people: z.array(z.object({ value: z.string(), label: z.string() })), sendEmail: z.boolean() })
+  .refine((v) => v.audience === "all" || v.roles.length + v.classes.length + v.sections.length + v.people.length > 0, { path: ["audience"], message: "Choose at least one role, class, section or person" })
+  .refine((v) => v.roles.length + v.classes.length + v.sections.length + v.people.length <= 200, { path: ["audience"], message: "Choose at most 200 recipients or groups" }));
+const recipientLookup = { endpoint: "/announcements/recipients", label: (r: Values) => String(r.name), detail: (r: Values) => humanize(String(r.userType)) };
+
+const noticeFields: FormField[] = [
+  { name: "title", label: "Title", required: true, wide: true }, { name: "category", label: "Category", kind: "select", options: categories, required: true },
+  { name: "expiresOn", label: "Hide after", kind: "date", min: localToday, hint: "Leave empty to keep it" }, { name: "body", label: "Message", kind: "multiline", required: true },
+];
+const some = (v: Values) => v.audience === "some";
+/** Turns the form's answers into what the API stores. */
+const toBody = ({ audience, roles, classes, sections, people, ...v }: Values) => ({
+  ...v, targetAll: audience === "all",
+  targets: audience === "all" ? [] : [
+    ...(roles as string[]).map((targetRole) => ({ targetType: "role", targetRole })), ...(classes as string[]).map((targetId) => ({ targetType: "class", targetId })),
+    ...(sections as string[]).map((targetId) => ({ targetType: "section", targetId })), ...(people as { value: string }[]).map((p) => ({ targetType: "user", targetId: p.value })),
+  ],
+});
+const toForm = (a: AnnouncementDetail): Values => {
+  const of = (type: Target["targetType"]) => (a.targets ?? []).filter((t) => t.targetType === type);
+  return { ...a, audience: a.targetAll ? "all" : "some", roles: of("role").map((t) => t.targetRole), classes: of("class").map((t) => t.targetId), sections: of("section").map((t) => t.targetId), people: of("user").map((t) => ({ value: t.targetId, label: t.label })) };
+};
+/** Writes a new notice or changes one. Once sent, only the wording can change, because the recipients were already told. */
+function AnnouncementSheet({ record, onClose }: { record?: AnnouncementDetail; onClose: () => void }) {
   const router = useRouter();
   const client = useQueryClient();
-  const { can } = useSession();
-  const [open, setOpen] = useState(false);
-
-  const config = useMemo<GridConfig<GridRow>>(() => ({
-    module: "announcements", title: "Announcements", endpoint: "/announcements", defaultSort: "createdAt:desc",
-    onRowOpen: (r) => router.push(`/app/announcements/${r.id}`),
-    empty: { title: "No announcements yet" },
-    columns: [
-      { key: "title", header: "Title", type: "text", width: 280, pinned: "start" },
-      { key: "category", header: "Category", type: "enum", width: 120, options: asOptions(["general", "academic", "event", "holiday", "urgent"]), render: (r) => <StatusBadge status={String(r.category)} /> },
-      { key: "status", header: "Status", type: "enum", width: 120, options: asOptions(["draft", "published", "archived"]), render: (r) => <StatusBadge status={String(r.status)} /> },
-      { key: "authorName", header: "Posted by", type: "text", width: 160 },
-      { key: "publishedAt", header: "Published", type: "datetime", width: 170 },
-      { key: "expiresOn", header: "Expires", type: "date", width: 120 },
-    ],
-  }), [router]);
-
+  const sent = Boolean(record && record.status !== "draft");
+  const { data, error } = useQuery({ queryKey: ["announcement-audience"], enabled: !sent, queryFn: () => api.get<Audience>("/announcements/audience") });
+  const named = (rows: { id: string; name: string }[] | undefined) => (rows ?? []).map((r) => ({ value: r.id, label: r.name }));
+  const audience: FormField[] = [
+    { name: "audience", label: "Send to", kind: "select", options: [{ value: "all", label: "Everyone at the school" }, { value: "some", label: "Chosen groups and people" }], required: true, wide: true, hint: error ? "The groups could not be loaded. Close and try again." : undefined },
+    { name: "roles", label: "Roles", kind: "checkboxes", options: (data?.roles ?? []).map((r) => ({ value: r.code, label: r.name })), showIf: some }, { name: "classes", label: "Classes", kind: "checkboxes", options: named(data?.classes), showIf: some, hint: "Students and their parents" },
+    { name: "sections", label: "Sections", kind: "checkboxes", options: named(data?.sections), showIf: some, hint: "Students and their parents" }, { name: "people", label: "People", lookup: recipientLookup, many: true, wide: true, showIf: some },
+    { name: "sendEmail", label: "Also send by email", kind: "switch", hint: "Everyone gets it inside the app either way." },
+  ];
   return (
-    <>
-      <PageHeader title="Announcements" description="School notices and circulars" actions={can("announcement.manage") && <Button size="sm" onClick={() => setOpen(true)}><Plus /> New announcement</Button>} />
-      <CommonDataGrid config={config} />
-      {open && (
-        <FormSheet wide title="New announcement" description="Publishing sends an in-app notification to everyone in the audience." schema={announcementSchema} defaults={{ category: "general", publish: true }} submitLabel="Save announcement" onClose={() => setOpen(false)}
-          groups={[{ fields: [
-            { name: "title", label: "Title", required: true, wide: true },
-            { name: "category", label: "Category", kind: "select", options: asOptions(["general", "academic", "event", "holiday", "urgent"]), required: true },
-            { name: "expiresOn", label: "Expires on", kind: "date" },
-            { name: "body", label: "Message", kind: "multiline", required: true, wide: true },
-            { name: "publish", label: "Publish immediately", kind: "switch" },
-          ] }]}
-          onSubmit={async (v) => {
-            const created = await api.post<{ id: string }>("/announcements", { ...v, targetAll: true, targets: [] });
-            toast.success(v.publish ? "Announcement published" : "Draft saved");
-            await Promise.all([["grid", "/announcements"], ["notifications"]].map((queryKey) => client.invalidateQueries({ queryKey })));
-            router.push(`/app/announcements/${created.id}`);
-          }}
-        />
-      )}
-    </>
+    <FormSheet wide title={record ? "Edit announcement" : "New announcement"} description={sent ? "It was already sent, so its recipients stay the same." : "Save it as a draft, or publish it from the next screen."} schema={sent ? sentSchema : draftSchema} record={record && toForm(record)} defaults={{ category: "general", audience: "all" }} submitLabel={record ? "Save changes" : "Save draft"} onClose={onClose} aliases={{ targets: "audience" }}
+      groups={sent ? [{ fields: noticeFields }] : [{ title: "Notice", fields: noticeFields }, { title: "Recipients", fields: audience }]}
+      onSubmit={async (v) => {
+        const saved = record ? (await api.patch(`/announcements/${record.id}`, sent ? v : toBody(v)), record) : await api.post<{ id: string }>("/announcements", { ...toBody(v), publish: false });
+        toast.success(record ? "Changes saved" : "Draft saved");
+        await Promise.all([["grid"], ["announcement"], ["home"]].map((queryKey) => client.invalidateQueries({ queryKey })));
+        if (!record) router.push(`/app/announcements/${saved.id}`);
+      }}
+    />
   );
 }
-
-interface AnnouncementDetail { id: string; title: string; body: string; category: string; status: string; targetAll: boolean; publishedAt: string | null; expiresOn: string | null; createdAt: string; author: { name: string } | null }
-
+export function AnnouncementsPage() {
+  const router = useRouter();
+  const { can } = useSession();
+  const manage = can("announcement.manage");
+  const [open, setOpen] = useState(false);
+  const config = useMemo<GridConfig<GridRow>>(() => ({
+    module: "announcements", title: "Announcements", endpoint: "/announcements", defaultSort: "createdAt:desc", onRowOpen: (r) => router.push(`/app/announcements/${r.id}`), empty: { title: "No announcements yet" },
+    columns: [
+      { key: "title", header: "Title", type: "text", width: 280, pinned: "start" },
+      { key: "category", header: "Category", type: "enum", width: 120, options: categories, render: (r) => <StatusBadge status={String(r.category)} /> },
+      ...(manage ? [{ key: "status", header: "Status", type: "enum" as const, width: 120, options: asOptions(["draft", "published", "archived"]), render: (r: GridRow) => <StatusBadge status={String(r.status)} /> }, { key: "targetAll", header: "Everyone", type: "boolean" as const, width: 110 }] : []),
+      { key: "authorName", header: "Posted by", type: "text", width: 160 }, { key: "publishedAt", header: "Published", type: "datetime", width: 180 }, { key: "expiresOn", header: "Hidden after", type: "date", width: 130 },
+    ],
+  }), [router, manage]);
+  return <><PageHeader title="Announcements" description="School notices and circulars" actions={manage && <Button size="sm" onClick={() => setOpen(true)}><Plus /> New announcement</Button>} /><CommonDataGrid config={config} />{open && <AnnouncementSheet onClose={() => setOpen(false)} />}</>;
+}
 export function AnnouncementDetailPage({ id }: { id: string }) {
   const router = useRouter();
   const client = useQueryClient();
   const { can } = useSession();
-  const [removing, setRemoving] = useState(false);
+  const manage = can("announcement.manage");
+  const [open, setOpen] = useState<"edit" | "publish" | "archive" | "delete">();
   const { data: a, error, refetch } = useQuery({ queryKey: ["announcement", id], queryFn: () => api.get<AnnouncementDetail>(`/announcements/${id}`) });
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!a) return <PageSkeleton />;
-  const refresh = () => Promise.all([["announcement", id], ["grid", "/announcements"], ["notifications"]].map((queryKey) => client.invalidateQueries({ queryKey })));
-
+  const refresh = () => Promise.all([["announcement", id], ["grid"], ["notifications"], ["home"]].map((queryKey) => client.invalidateQueries({ queryKey })));
+  const dialog = { open: true, onOpenChange: (o: boolean) => { if (!o) setOpen(undefined); } };
+  const to = a.targetAll ? "Everyone at the school" : (a.targets ?? []).map((t) => t.label).join(", ");
   return (
     <>
-      <PageHeader title={a.title} description={`${humanize(a.category)}${a.author ? ` · ${a.author.name}` : ""}`} actions={can("announcement.manage") && (
+      <PageHeader title={a.title} description={[humanize(a.category), a.author?.name].filter(Boolean).join(", ")} actions={manage && (
         <>
-          {a.status !== "published" && <Button size="sm" onClick={async () => { await api.post(`/announcements/${id}/publish`); toast.success("Published"); await refresh(); }}><Send /> Publish</Button>}
-          {a.status === "published" && <Button size="sm" variant="outline" onClick={async () => { await api.post(`/announcements/${id}/archive`); toast.success("Archived"); await refresh(); }}><Archive /> Archive</Button>}
-          <Button size="sm" variant="outline" onClick={() => setRemoving(true)}><Trash2 /> Delete</Button>
+          <Button size="sm" variant="outline" onClick={() => setOpen("delete")}><Trash2 /> Delete</Button>
+          <Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button>
+          {a.status === "published" && <Button size="sm" variant="outline" onClick={() => setOpen("archive")}><Archive /> Archive</Button>}
+          {a.status === "draft" && <Button size="sm" onClick={() => setOpen("publish")}><Send /> Publish</Button>}
         </>
       )} />
-      <Panel title="Notice" actions={<StatusBadge status={a.status} />}>
+      <Panel title="Notice" actions={manage && <StatusBadge status={a.status} />}>
         <div className="space-y-4 p-4">
-          <div className="whitespace-pre-wrap text-sm leading-relaxed">{a.body}</div>
+          <p className="max-w-prose text-sm leading-relaxed break-words whitespace-pre-wrap">{a.body}</p>
           <div className="flex flex-wrap gap-x-6 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
             <span>{a.publishedAt ? `Published ${formatDateTime(a.publishedAt)}` : `Created ${formatDateTime(a.createdAt)}`}</span>
-            {a.expiresOn && <span>Expires {formatDate(a.expiresOn)}</span>}
+            {a.expiresOn && <span>Hidden after {formatDate(a.expiresOn)}</span>}
+            {manage && <span>To: {to}{a.sendEmail && ", also by email"}</span>}
           </div>
         </div>
       </Panel>
-      {removing && (
-        <ConfirmDialog open onOpenChange={(o) => !o && setRemoving(false)} destructive title="Delete this announcement?" description="This removes the notice permanently." confirmLabel="Delete"
-          onConfirm={async () => { await api.delete(`/announcements/${id}`); toast.success("Deleted"); await client.invalidateQueries({ queryKey: ["grid", "/announcements"] }); router.push("/app/announcements"); }}
-        />
-      )}
+      {open === "edit" && <AnnouncementSheet record={a} onClose={() => setOpen(undefined)} />}
+      {open === "publish" && <ConfirmDialog {...dialog} title="Publish this announcement?" description={`It is sent to: ${to}${a.sendEmail ? ". They also get it by email" : ""}. The recipients cannot be changed afterwards.`} confirmLabel="Publish" onConfirm={async () => { await api.post(`/announcements/${id}/publish`); toast.success("Announcement published"); await refresh(); }} />}
+      {open === "archive" && <ConfirmDialog {...dialog} title="Archive this announcement?" description="Recipients no longer see it. You can still open it here." confirmLabel="Archive" onConfirm={async () => { await api.post(`/announcements/${id}/archive`); toast.success("Announcement archived"); await refresh(); }} />}
+      {open === "delete" && <ConfirmDialog {...dialog} destructive title="Delete this announcement?" description="The notice and its notifications disappear for everyone. This cannot be undone." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/announcements/${id}`); toast.success("Announcement deleted"); await client.invalidateQueries({ queryKey: ["grid"] }); await client.invalidateQueries({ queryKey: ["notifications"] }); router.push("/app/announcements"); }} />}
     </>
   );
 }

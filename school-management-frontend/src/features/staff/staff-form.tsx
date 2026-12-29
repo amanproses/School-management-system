@@ -7,8 +7,9 @@ import { z } from "zod";
 import { FormSheet, formSchema, RecordForm, type FieldGroup, type FormField, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { addressFields, addressShape, personFields, personShape } from "@/features/records/people-fields";
-import { emailText, optionalChoice, optionalEmail, optionalInt, optionalText, phoneText, requiredDate } from "@/features/resources/schemas";
+import { emailText, optionalAmount, optionalChoice, optionalEmail, optionalInt, optionalText, phoneText, requiredDate } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
+import { localToday } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 export interface Qualification { title: string; institution?: string | null; year?: number | null }
@@ -26,11 +27,13 @@ const shape = {
   ...personShape, phone: phoneText, email: optionalEmail, ...addressShape, isTeacher: z.boolean(), departmentId: optionalChoice, designationId: optionalChoice, joinedOn: requiredDate, experienceYears: optionalInt(0, 70), emergencyContact: optionalText(150),
   qualifications: z.string().max(2000).refine((v) => parseQualifications(v).every((q) => q.title && q.title.length <= 120), "Start each line with the qualification").transform(parseQualifications),
 };
-const salary = z.union([z.literal("").transform(() => null), z.null(), z.string().trim().regex(/^\d{1,10}(\.\d{1,2})?$/, "Enter an amount such as 45000.00")]);
+/** Staff are adults. The API refuses younger people too. */
+const adultBy = () => { const today = localToday(); return `${Number(today.slice(0, 4)) - 18}${today.slice(4)}`; };
+const staffFields = personFields.map((f) => (f.name === "dateOfBirth" ? { ...f, max: adultBy } : f));
 function useGroups(isNew: boolean): FieldGroup[] {
   const { can } = useSession();
   return useMemo(() => [
-    { title: "Person", fields: [...personFields, { name: "phone", label: "Phone", kind: "tel", required: true }, { name: "email", label: "Email", kind: "email" }] },
+    { title: "Person", fields: [...staffFields, { name: "phone", label: "Phone", kind: "tel", required: true }, { name: "email", label: "Email", kind: "email" }] },
     { title: "Work", fields: [
       ...(isNew ? [{ name: "employeeCode", label: "Staff code", hint: "Leave empty to create one" }] : []), { name: "departmentId", label: "Department", source: { endpoint: "/academics/departments" } }, { name: "designationId", label: "Designation", source: { endpoint: "/academics/designations" } }, { name: "joinedOn", label: "Joined on", kind: "date", required: true },
       { name: "experienceYears", label: "Years of experience", kind: "number" }, ...(can("employee.salary.view") ? [{ name: "salary", label: "Monthly salary", hint: "Visible only to people with salary access" }] : []), { name: "qualifications", label: "Qualifications", kind: "multiline", placeholder: "B.Ed, Pune University, 2015", hint: "One on each line" }, { name: "isTeacher", label: "This person teaches", kind: "switch", hint: "Teachers can be given classes and subjects." },
@@ -55,12 +58,12 @@ export function NewStaffPage() {
   const roles = useRoleOptions(mayInvite);
   const base = useGroups(true);
   const pay = can("employee.salary.view");
-  const schema = useMemo(() => formSchema(z.object({ ...shape, ...(pay ? { salary } : {}), employeeCode: optionalText(30), createAccount: z.boolean().default(false), accountEmail: z.string().trim().default(""), roleIds: z.array(z.string()).default([]) }).superRefine(accountRefine)), [pay]);
+  const schema = useMemo(() => formSchema(z.object({ ...shape, ...(pay ? { salary: optionalAmount } : {}), employeeCode: optionalText(30), createAccount: z.boolean().default(false), accountEmail: z.string().trim().default(""), roleIds: z.array(z.string()).default([]) }).superRefine(accountRefine)), [pay]);
   const groups: FieldGroup[] = mayInvite ? [...base, { title: "Sign-in account", fields: [{ name: "createAccount", label: "Invite this person to sign in", kind: "switch", hint: "They get an email with a link to choose a password." }, { name: "accountEmail", label: "Sign-in email", kind: "email", required: true, showIf: withAccount }, { name: "roleIds", label: "Roles", kind: "checkboxes", options: roles, required: true, showIf: withAccount }] }] : base;
   return (
     <>
       <PageHeader title="Register staff" description="Teachers and all other staff" />
-      <RecordForm layout="page" groups={groups} schema={schema} defaults={{ joinedOn: new Date().toISOString().slice(0, 10) }} submitLabel="Register staff" onCancel={() => router.push("/app/staff")} aliases={{ "account.email": "accountEmail", "account.roleIds": "roleIds" }}
+      <RecordForm layout="page" groups={groups} schema={schema} defaults={{ joinedOn: localToday() }} submitLabel="Register staff" onCancel={() => router.push("/app/staff")} aliases={{ "account.email": "accountEmail", "account.roleIds": "roleIds" }}
         onSubmit={async ({ createAccount, accountEmail, roleIds, employeeCode, ...v }) => {
           const res = await api.post<{ id: string; employeeCode: string; invitationSent: boolean | null }>("/employees", { ...v, ...(employeeCode ? { employeeCode } : {}), ...(createAccount ? { account: { email: accountEmail, roleIds } } : {}) });
           if (res.invitationSent === false) toast.warning(`Registered as ${res.employeeCode}, but the invitation email could not be sent.`); else toast.success(`Registered as ${res.employeeCode}`);
@@ -73,6 +76,6 @@ export function NewStaffPage() {
 export function EditStaffSheet({ employee, onClose, onDone }: { employee: Values; onClose: () => void; onDone: () => Promise<unknown> }) {
   const groups = useGroups(false);
   const pay = useSession().can("employee.salary.view");
-  const schema = useMemo(() => formSchema(z.object({ ...shape, ...(pay ? { salary } : {}) })), [pay]);
+  const schema = useMemo(() => formSchema(z.object({ ...shape, ...(pay ? { salary: optionalAmount } : {}) })), [pay]);
   return <FormSheet wide title="Edit staff" description={String(employee.fullName)} groups={groups} schema={schema} record={{ ...employee, qualifications: (employee.qualifications as Qualification[]).map(formatQualification).join("\n") }} submitLabel="Save changes" onClose={onClose} onSubmit={async (v) => { await api.patch(`/employees/${String(employee.id)}`, v); toast.success("Changes saved"); await onDone(); }} />;
 }

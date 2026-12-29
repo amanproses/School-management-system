@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { StudentAttendance } from '../../database/models/index.ts';
 import { gridRoutes } from '../../shared/grid/export.ts';
 import { createRouter, idParams } from '../../shared/http/router.ts';
-import { optionalId, today } from '../../shared/person.ts';
+import { dateSchema, optionalId, today } from '../../shared/person.ts';
 import * as service from './attendance.service.ts';
 
 export const attendanceRoutes = createRouter('/attendance');
@@ -16,7 +16,7 @@ gridRoutes(r, '/', {
   },
   extra: (row) => ({ studentId: row.studentId }),
 }, { ...view, scope: service.attendanceScope });
-const date = z.iso.date().default(today);
+const date = dateSchema().default(today);
 r.get('/sections', { ...view, query: z.object({ date }) }, ({ auth, query }) => service.sectionProgress(auth, query.date));
 r.get('/day', { access: 'school', permission: 'attendance.mark', query: z.object({ date, sectionId: optionalId }) }, ({ auth, query }) => service.sectionDay(auth, query.sectionId ?? undefined, query.date));
 r.put('/day', { access: 'school', permission: 'attendance.mark', body: service.markSchema }, ({ auth, body }) => service.markSection(auth, body));

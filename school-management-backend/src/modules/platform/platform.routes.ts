@@ -15,6 +15,7 @@ import { usersGrid } from '../users/users.grid.ts';
 import * as users from '../users/users.service.ts';
 import { createUserSchema, updateUserSchema, userStatusSchema } from '../users/users.validator.ts';
 import { getSettings, saveSettings, settingsSchema } from './settings.service.ts';
+import { dateSchema } from '../../shared/person.ts';
 
 export const platformRoutes = createRouter('/platform');
 const r = platformRoutes;
@@ -76,7 +77,7 @@ r.put('/schools/:id/status', { ...allow('platform.schools.manage'), params: idPa
     await audit({ action: 'school.status', entityType: 'school', entityId: school.id, summary: [school.name, body.reason].filter(Boolean).join(': '), before: { status: before }, after: { status: body.status } });
     return { status: school.status };
   }));
-const subscriptionSchema = z.object({ planId: z.uuid(), status: z.enum(['trial', 'active', 'expired', 'cancelled']), startsOn: z.iso.date(), endsOn: z.iso.date() }).refine((v) => v.endsOn >= v.startsOn, { path: ['endsOn'], message: 'The end date must not be before the start date' });
+const subscriptionSchema = z.object({ planId: z.uuid(), status: z.enum(['trial', 'active', 'expired', 'cancelled']), startsOn: dateSchema(), endsOn: dateSchema() }).refine((v) => v.endsOn >= v.startsOn, { path: ['endsOn'], message: 'The end date must not be before the start date' });
 r.put('/schools/:id/subscription', { ...allow('platform.plans.manage'), params: idParams, body: subscriptionSchema }, ({ params, body }) =>
   inTransaction(async () => {
     const school = found(await School.findByPk(params.id, { lock: true }), 'School');

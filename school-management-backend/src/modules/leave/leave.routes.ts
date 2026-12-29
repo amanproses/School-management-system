@@ -8,7 +8,7 @@ import { crudRoutes } from '../../shared/crud.ts';
 import { conflict, forbidden, found, unprocessable } from '../../shared/errors.ts';
 import { gridRoutes } from '../../shared/grid/export.ts';
 import { createRouter, idParams } from '../../shared/http/router.ts';
-import { text } from '../../shared/person.ts';
+import { dateSchema, text } from '../../shared/person.ts';
 
 export const leaveRoutes = createRouter('/leave');
 const r = leaveRoutes;
@@ -43,7 +43,7 @@ r.get('/balance', { access: 'school', permission: 'leave.apply' }, async ({ auth
   const year = String(new Date().getUTCFullYear());
   return { registered: true, employeeId: employee.id, types: await Promise.all(types.map(async (t) => ({ id: t.id, name: t.name, daysPerYear: t.daysPerYear, remaining: await remaining(employee.id, t, year, ['approved', 'pending']) }))) };
 });
-const applySchema = z.object({ leaveTypeId: z.uuid('Choose a leave type'), startsOn: z.iso.date(), endsOn: z.iso.date(), reason: z.string().trim().min(3, 'Give a reason').max(500) })
+const applySchema = z.object({ leaveTypeId: z.uuid('Choose a leave type'), startsOn: dateSchema(), endsOn: dateSchema(), reason: z.string().trim().min(3, 'Give a reason').max(500) })
   .refine((v) => v.endsOn >= v.startsOn, { path: ['endsOn'], message: 'Must not be before the first day' }).refine((v) => daysBetween(v.startsOn, v.endsOn) <= 366, { path: ['endsOn'], message: 'Leave cannot be longer than a year' });
 r.post('/', { access: 'school', permission: 'leave.apply', body: applySchema, status: 201 }, ({ auth, body }) => inTransaction(async () => {
   const employee = found(await Employee.findByPk((await own(auth)).id, { lock: true }));

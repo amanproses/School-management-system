@@ -7,6 +7,8 @@ export interface AppContext {
   userId: string | null;
   ip: string | null;
   requestId: string | null;
+  /** The school's own time zone, which decides what "today" is */
+  timezone?: string;
 }
 
 const storage = new AsyncLocalStorage<AppContext>();
@@ -33,5 +35,5 @@ const base = () => storage.getStore() ?? { userId: null, ip: null, requestId: nu
 /** The only way to query across schools. Keep usages few and easy to review. */
 export const runAsPlatform = <T>(fn: () => T): T => storage.run({ ...base(), schoolId: null, platform: true }, fn);
 
-export const runAsSchool = <T>(schoolId: string, fn: () => T): T =>
-  storage.run({ ...base(), schoolId, platform: false }, fn);
+export const runAsSchool = <T>(schoolId: string, fn: () => T, timezone?: string): T =>
+  storage.run({ ...base(), ...(timezone ? { timezone } : {}), schoolId, platform: false }, fn);

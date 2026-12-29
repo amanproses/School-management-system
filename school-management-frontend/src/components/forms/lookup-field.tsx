@@ -1,6 +1,6 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, Plus, X } from "lucide-react";
 import { useDeferredValue, useId, useState } from "react";
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import { Button } from "@/components/ui/button";
@@ -48,5 +48,43 @@ export function LookupField<T extends FieldValues>({ control, name, label, hint,
         </Popover>
       </FieldShell>
     )} />
+  );
+}
+
+/** Picks any number of records. The value keeps the names, so they can be shown without another request. */
+export function MultiLookupField<T extends FieldValues>({ control, name, label, hint, required, className, lookup }: Omit<Props<T>, "initialLabel" | "disabled">) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const search = useDeferredValue(text.trim());
+  const { data, error, isFetching } = useQuery({
+    queryKey: ["lookup", lookup.endpoint, search], enabled: open, placeholderData: keepPreviousData,
+    queryFn: async () => (await api.page<Record<string, unknown> & { id: string }>(`${lookup.endpoint}${lookup.endpoint.includes("?") ? "&" : "?"}pageSize=20&search=${encodeURIComponent(search)}`)).rows,
+  });
+  return (
+    <Controller control={control} name={name} render={({ field, fieldState }) => {
+      const chosen = (field.value ?? []) as { value: string; label: string }[];
+      return (
+        <FieldShell {...{ id, label, hint, required, className }} error={fieldState.error?.message}>
+          {chosen.length > 0 && <ul className="mb-1.5 flex flex-wrap gap-1.5">{chosen.map((c) => <li key={c.value} className="inline-flex items-center gap-1 rounded-full border bg-muted/60 py-0.5 pr-1 pl-2.5 text-xs">{c.label}<button type="button" aria-label={`Remove ${c.label}`} onClick={() => field.onChange(chosen.filter((x) => x.value !== c.value))} className="rounded-full p-0.5 text-muted-foreground outline-none hover:bg-border hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><X className="size-3" /></button></li>)}</ul>}
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger render={<Button id={id} ref={field.ref} type="button" variant="outline" size="sm" aria-invalid={fieldState.invalid || undefined} className="w-fit" />}><Plus /> Add</PopoverTrigger>
+            <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-0">
+              <Command shouldFilter={false}>
+                <CommandInput aria-label={`Search ${label.toLowerCase()}`} placeholder="Type to search" value={text} onValueChange={setText} />
+                <CommandList>
+                  <CommandEmpty>{error ? messageOf(error) : isFetching ? "Searching" : "No matches"}</CommandEmpty>
+                  {data?.filter((row) => !chosen.some((c) => c.value === row.id)).map((row) => (
+                    <CommandItem key={row.id} value={row.id} onSelect={() => field.onChange([...chosen, { value: row.id, label: lookup.label(row) }])}>
+                      <span className="min-w-0"><span className="block truncate">{lookup.label(row)}</span>{lookup.detail && <span className="block truncate text-xs text-muted-foreground">{lookup.detail(row)}</span>}</span>
+                    </CommandItem>
+                  ))}
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+        </FieldShell>
+      );
+    }} />
   );
 }

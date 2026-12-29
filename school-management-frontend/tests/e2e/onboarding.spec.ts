@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { activate, choose, expect, expectNoOverflow, signIn, signInAs, test } from "./helpers";
+import { activate, choose, expect, expectNoOverflow, rowAction, signIn, signInAs, test } from "./helpers";
 
 /** Opens a sheet, fills it and waits for it to close, which only happens after the server accepted it. */
 async function add(page: Page, singular: string, fill: () => Promise<void>) {
@@ -63,8 +63,7 @@ test("a new school registers, is approved, activates its account and finishes se
   await next();
   await heading("Academic session");
   await add(page, "session", async () => { await page.getByRole("textbox", { name: "Name" }).fill("2026-27"); await page.getByLabel("Starts on").fill("2026-04-01"); await page.getByLabel("Ends on").fill("2027-03-31"); });
-  await page.getByRole("button", { name: "Row actions" }).first().click();
-  await page.getByRole("menuitem", { name: "Make current" }).click();
+  await rowAction(page, "Make current");
   await expect(page.getByText("3 of 8 steps have data")).toBeVisible();
   await next();
   await heading("Classes and sections");
@@ -81,8 +80,7 @@ test("a new school registers, is approved, activates its account and finishes se
   await next();
   await heading("Subjects");
   await add(page, "subject", async () => { await page.getByRole("textbox", { name: "Name" }).fill("English"); await page.getByRole("textbox", { name: "Code" }).fill("ENG"); });
-  await page.getByRole("region", { name: /^Classes table/ }).getByRole("button", { name: "Row actions" }).click();
-  await page.getByRole("menuitem", { name: "Assign subjects" }).click();
+  await rowAction(page.getByRole("region", { name: /^Classes table/ }), "Assign subjects");
   await page.getByRole("checkbox", { name: /English/ }).click();
   await page.getByRole("button", { name: "Save subjects" }).click();
   await expect(page.getByText("5 of 8 steps have data")).toBeVisible();

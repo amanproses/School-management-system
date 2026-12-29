@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { sectionLabel, teacherLookup } from "@/features/records/people-fields";
 import { ResourcePage, type Resource } from "@/features/resources/resource-page";
-import { choice, optionalChoice, requiredText } from "@/features/resources/schemas";
+import { choice, optionalChoice, requiredText, requiredTime } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -29,12 +29,11 @@ interface View { kind: Kind; id: string; label: string }
 interface Slot { day: number; period: Period; lesson?: Lesson }
 const clock = (t: string) => t.slice(0, 5);
 
-const timeText = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, "Enter a time");
 const periods: Resource<GridRow> = {
   key: "timetable-periods", title: "Periods", singular: "Period", description: "The school day, the same for every class", endpoint: "/timetable/periods", manage: "timetable.manage", defaultSort: "startsAt:asc", emptyHint: "Add the first period of the day, for example 08:00 to 08:45.",
   columns: [{ key: "name", header: "Name", type: "text", width: 200, pinned: "start" }, { key: "startsAt", header: "Starts", type: "text", width: 110, render: (r) => clock(String(r.startsAt)) }, { key: "endsAt", header: "Ends", type: "text", width: 110, render: (r) => clock(String(r.endsAt)) }, { key: "isBreak", header: "Break", type: "boolean", width: 100 }],
   fields: [{ name: "name", label: "Name", required: true }, { name: "startsAt", label: "Starts", kind: "time", required: true }, { name: "endsAt", label: "Ends", kind: "time", required: true }, { name: "isBreak", label: "This is a break", kind: "switch", hint: "No lessons are planned in a break." }],
-  schema: formSchema(z.object({ name: requiredText("a name", 60), startsAt: timeText, endsAt: timeText, isBreak: z.boolean() }).refine((v) => v.endsAt > v.startsAt, { path: ["endsAt"], message: "Must be after the start" })), defaults: {},
+  schema: formSchema(z.object({ name: requiredText("a name", 60), startsAt: requiredTime, endsAt: requiredTime, isBreak: z.boolean() }).refine((v) => v.endsAt.slice(0, 5) > v.startsAt.slice(0, 5), { path: ["endsAt"], message: "Must be after the start" })), defaults: {},
 };
 const lessonSchema = formSchema(z.object({ subjectId: choice("a subject"), employeeId: optionalChoice, roomId: optionalChoice }));
 

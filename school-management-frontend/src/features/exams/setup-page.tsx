@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
+import { nativeProps } from "@/components/forms/fields";
 import { FormSheet, formSchema } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
@@ -28,16 +29,28 @@ const types: Resource<GridRow> = {
 };
 const scaleSchema = formSchema(z.object({ name: requiredText("a name", 80), isDefault: z.boolean() }));
 const starter: Band[] = [{ grade: "A", from: 80, remark: "Excellent" }, { grade: "B", from: 60, remark: "Good" }, { grade: "C", from: 33, remark: "Fair" }, { grade: "D", from: 0, remark: "Needs improvement" }];
+/** What is wrong with a list of grades, or nothing. The API checks the same. */
+export function bandProblem(bands: Band[]) {
+  const from = bands.map((b) => (String(b.from).trim() === "" ? NaN : Number(b.from)));
+  if (bands.some((b) => !b.grade.trim())) return "Every row needs a grade";
+  if (from.some((n) => !(n >= 0 && n <= 100))) return "Starting percentages go from 0 to 100";
+  if (new Set(bands.map((b) => b.grade.trim())).size !== bands.length || new Set(from).size !== bands.length) return "Each grade and each starting percentage may be used once";
+  if (!from.includes(0)) return "The lowest grade must start at 0";
+  return undefined;
+}
 function ScaleSheet({ record, onClose, onDone }: { record?: Scale; onClose: () => void; onDone: () => Promise<unknown> }) {
   const [bands, setBands] = useState<Band[]>(record?.bands ?? starter);
+  const problem = bandProblem(bands);
+  const [tried, setTried] = useState(false);
   const set = (i: number, part: Partial<Band>) => setBands(bands.map((b, k) => (k === i ? { ...b, ...part } : b)));
   return (
     <FormSheet wide title={record ? "Edit grade scale" : "Add grade scale"} description="A student gets the highest grade whose percentage they reach." groups={[{ fields: [{ name: "name", label: "Name", required: true }, { name: "isDefault", label: "Use for new examinations", kind: "switch" }] }]} schema={scaleSchema} record={record} submitLabel={record ? "Save changes" : "Add grade scale"} onClose={onClose}
-      onSubmit={async (v) => { const body = { ...v, bands }; await (record ? api.patch(`/exams/grade-scales/${record.id}`, body) : api.post("/exams/grade-scales", body)); toast.success(record ? "Changes saved" : "Grade scale added"); await onDone(); }}>
+      onSubmit={async (v) => { if (problem) { setTried(true); throw new Error(problem); } const body = { ...v, bands }; await (record ? api.patch(`/exams/grade-scales/${record.id}`, body) : api.post("/exams/grade-scales", body)); toast.success(record ? "Changes saved" : "Grade scale added"); await onDone(); }}>
       <section aria-label="Grades" className="space-y-2">
         <div className="grid grid-cols-[5rem_6rem_1fr_2rem] gap-2 text-xs font-medium text-secondary-foreground"><span>Grade</span><span>From %</span><span>Remark</span></div>
-        {bands.map((b, i) => <div key={i} className="grid grid-cols-[5rem_6rem_1fr_2rem] gap-2"><Input aria-label={`Grade ${i + 1}`} value={b.grade} maxLength={20} onChange={(e) => set(i, { grade: e.target.value })} /><Input aria-label={`From percentage ${i + 1}`} inputMode="decimal" value={b.from} onChange={(e) => set(i, { from: e.target.value })} /><Input aria-label={`Remark ${i + 1}`} value={b.remark ?? ""} maxLength={60} onChange={(e) => set(i, { remark: e.target.value })} /><Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove grade ${i + 1}`} disabled={bands.length === 1} onClick={() => setBands(bands.filter((_, k) => k !== i))}><Trash2 /></Button></div>)}
-        <Button type="button" size="sm" variant="outline" onClick={() => setBands([...bands, { grade: "", from: "", remark: null }])}><Plus /> Add grade</Button>
+        {bands.map((b, i) => <div key={i} className="grid grid-cols-[5rem_6rem_1fr_2rem] gap-2"><Input aria-label={`Grade ${i + 1}`} value={b.grade} maxLength={20} onChange={(e) => set(i, { grade: e.target.value })} /><Input aria-label={`From percentage ${i + 1}`} {...nativeProps({ input: "number", min: 0, max: 100 })} value={b.from} onChange={(e) => set(i, { from: e.target.value })} /><Input aria-label={`Remark ${i + 1}`} value={b.remark ?? ""} maxLength={60} onChange={(e) => set(i, { remark: e.target.value })} /><Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove grade ${i + 1}`} disabled={bands.length === 1} onClick={() => setBands(bands.filter((_, k) => k !== i))}><Trash2 /></Button></div>)}
+        <Button type="button" size="sm" variant="outline" disabled={bands.length >= 20} onClick={() => setBands([...bands, { grade: "", from: "", remark: null }])}><Plus /> Add grade</Button>
+        {tried && problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
       </section>
     </FormSheet>
   );

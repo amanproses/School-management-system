@@ -1,5 +1,5 @@
 "use client";
-import { ListFilter, Plus, Trash2 } from "lucide-react";
+import { Filter, ListFilter, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -13,9 +13,10 @@ const yesNo = [{ value: "true", label: "Yes" }, { value: "false", label: "No" }]
 export const optionsOf = (c: Column) => (c.type === "boolean" ? yesNo : (c.options ?? []));
 
 export function Picker({ value, options, onChange, label, className }: { value: string | null; options: { value: string; label: string }[]; onChange: (v: string) => void; label: string; className?: string }) {
+  const placeholder = options.find((o) => o.value === "")?.label ?? "Choose";
   return (
     <Select items={options} value={value} onValueChange={(v) => v !== null && onChange(v)}>
-      <SelectTrigger size="sm" aria-label={label} className={className}><SelectValue placeholder="Choose" /></SelectTrigger>
+      <SelectTrigger size="sm" aria-label={label} className={className}><SelectValue placeholder={placeholder} /></SelectTrigger>
       <SelectContent>{options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
     </Select>
   );
@@ -39,15 +40,16 @@ function ValueInput({ column, condition, onChange }: { column: Column; condition
     );
   }
   const type = column.type === "text" ? "text" : column.type === "date" || column.type === "datetime" ? "date" : "number";
+  const bounds: { min?: string; max?: string; step?: string; maxLength?: number } = type === "date" ? { min: "1900-01-01", max: "2100-12-31" } : type === "number" ? { step: "any" } : { maxLength: 100 };
   if (operator === "between") {
     const pair = Array.isArray(value) ? value : ["", ""];
     return (
       <div className="flex flex-1 gap-1">
-        {[0, 1].map((i) => <Input key={i} type={type} step="any" aria-label={i ? "To" : "From"} className="h-7 min-w-0" value={String(pair[i] ?? "")} onChange={(e) => onChange(i ? [pair[0] ?? "", e.target.value] : [e.target.value, pair[1] ?? ""])} />)}
+        {[0, 1].map((i) => <Input key={i} type={type} {...bounds} min={i && pair[0] ? String(pair[0]) : bounds.min} aria-label={i ? "To" : "From"} className="h-7 min-w-0" value={String(pair[i] ?? "")} onChange={(e) => onChange(i ? [pair[0] ?? "", e.target.value] : [e.target.value, pair[1] ?? ""])} />)}
       </div>
     );
   }
-  return <Input type={type} step="any" aria-label="Value" className="h-7 min-w-0 flex-1" value={Array.isArray(value) || value === undefined ? "" : String(value)} onChange={(e) => onChange(e.target.value)} />;
+  return <Input type={type} {...bounds} aria-label="Value" className="h-7 min-w-0 flex-1" value={Array.isArray(value) || value === undefined ? "" : String(value)} onChange={(e) => onChange(e.target.value)} />;
 }
 
 function GroupEditor({ group, columns, onChange, depth = 0 }: { group: FilterGroup; columns: Column[]; onChange: (g: FilterGroup) => void; depth?: number }) {
@@ -95,6 +97,78 @@ export function FilterBuilder({ filter, columns, onChange }: { filter: FilterGro
       <PopoverContent align="start" className="w-[min(36rem,calc(100vw-1.5rem))]">
         <div className="flex items-center justify-between"><PopoverTitle className="text-sm font-medium">Filters</PopoverTitle>{filter.conditions.length > 0 && <Button variant="ghost" size="sm" onClick={() => onChange(emptyFilter)}>Clear all</Button>}</div>
         <GroupEditor group={filter} columns={columns} onChange={onChange} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Compact per-column condition popover opened from the funnel icon in each column filter cell. */
+export function ColumnFilterPopover({
+  column,
+  filter,
+  quickValue,
+  onFilterChange,
+  onQuickClear,
+}: {
+  column: Column;
+  filter: FilterGroup;
+  quickValue: string;
+  onFilterChange: (g: FilterGroup) => void;
+  onQuickClear: () => void;
+}) {
+  const existing = filter.conditions.find((n): n is Condition => !isGroup(n) && n.field === column.key);
+  const current = existing ?? fresh(column);
+  const active = Boolean(quickValue) || Boolean(existing && countConditions(prune({ op: "and", conditions: [existing] })));
+
+  const setCondition = (next: Condition) => {
+    const others = filter.conditions.filter((n) => isGroup(n) || n.field !== column.key);
+    onFilterChange({ ...filter, conditions: [...others, next] });
+  };
+  const clearColumn = () => {
+    if (quickValue) onQuickClear();
+    const others = filter.conditions.filter((n) => isGroup(n) || n.field !== column.key);
+    onFilterChange({ ...filter, conditions: others });
+  };
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            aria-label={`Filter ${column.header}`}
+            title={`Filter ${column.header}`}
+            className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "bg-primary/10 text-primary hover:bg-primary/20" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
+          />
+        }
+      >
+        <Filter className="size-3.5" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 space-y-2.5 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <PopoverTitle className="text-xs font-semibold">{column.header}</PopoverTitle>
+          {active && <Button variant="ghost" size="xs" onClick={clearColumn}>Clear</Button>}
+        </div>
+        <div className="space-y-2">
+          <Picker
+            label={`${column.header} condition`}
+            className="w-full"
+            value={current.operator}
+            options={operatorsFor(column.type)}
+            onChange={(operator) =>
+              setCondition({
+                field: column.key,
+                operator,
+                value: (operator === "between") === (current.operator === "between") && needsValue(operator) ? current.value : undefined,
+              })
+            }
+          />
+          {needsValue(current.operator) && (
+            <div className="flex items-center gap-1">
+              <ValueInput column={column} condition={current} onChange={(value) => setCondition({ ...current, value })} />
+            </div>
+          )}
+        </div>
       </PopoverContent>
     </Popover>
   );

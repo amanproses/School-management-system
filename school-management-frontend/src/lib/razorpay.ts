@@ -15,7 +15,7 @@ export async function payWithRazorpay(order: Order): Promise<CheckoutResult | nu
   const Razorpay = (window as unknown as { Razorpay: Checkout }).Razorpay;
   return new Promise((resolve) => {
     new Razorpay({
-      key: order.keyId, order_id: order.orderId, amount: Math.round(Number(order.amount) * 100), currency: order.currency, name: order.schoolName, description: order.description, prefill: order.payer, theme: { color: "#172554" },
+      key: order.keyId, order_id: order.orderId, amount: Math.round(Number(order.amount) * 100), currency: order.currency, name: order.schoolName, description: order.description, prefill: order.payer, theme: { color: "#3d5ee1" },
       handler: (a: Answer) => resolve({ orderId: a.razorpay_order_id, paymentId: a.razorpay_payment_id, signature: a.razorpay_signature }), modal: { ondismiss: () => resolve(null) },
     }).open();
   });

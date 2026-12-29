@@ -13,8 +13,8 @@ const manage = { access: 'school', permission: 'transport.manage' } as const;
 const byId = { params: idParams };
 
 crudRoutes(r, {
-  path: '/vehicles', entity: 'vehicle', view: 'transport.view', manage: 'transport.manage',
-  schema: transport.vehicleSchema,
+  path: '/vehicles', entity: 'vehicle', view: 'transport.manage', manage: 'transport.manage',
+  schema: transport.vehicleSchema, check: transport.checkVehicle,
   grid: {
     name: 'vehicles', title: 'Vehicles', model: Vehicle, defaultSort: 'registrationNumber:asc',
     fields: {
@@ -29,7 +29,7 @@ crudRoutes(r, {
 });
 
 crudRoutes(r, {
-  path: '/drivers', entity: 'driver', view: 'transport.view', manage: 'transport.manage',
+  path: '/drivers', entity: 'driver', view: 'transport.manage', manage: 'transport.manage',
   schema: transport.driverSchema,
   grid: {
     name: 'drivers', title: 'Drivers', model: Driver, defaultSort: 'name:asc',
@@ -58,9 +58,15 @@ crudRoutes(r, {
     },
     extra: (row) => ({ vehicleId: row.vehicleId, driverId: row.driverId, morningStart: row.morningStart, afternoonStart: row.afternoonStart }),
   },
-  check: async (values) => transport.checkRouteRefs(values),
+  check: transport.checkRoute,
 });
-r.get('/routes/:id/detail', { ...view, ...byId }, ({ params }) => transport.routeDetail(params.id));
+// Lists every rider, so it is for people who run transport.
+r.get('/routes/:id/detail', { ...manage, ...byId }, ({ params }) => transport.routeDetail(params.id));
+
+r.get('/routes/:id/stops', { ...view, ...byId }, async ({ params }) => {
+  found(await TransportRoute.findByPk(params.id), 'Route');
+  return TransportStop.findAll({ where: { routeId: params.id }, order: [['sortOrder', 'ASC'], ['name', 'ASC']] });
+});
 
 crudRoutes(r, {
   path: '/stops', entity: 'transport_stop', view: 'transport.view', manage: 'transport.manage',
@@ -76,12 +82,10 @@ crudRoutes(r, {
     },
     extra: (row) => ({ routeId: row.routeId, pickupTime: row.pickupTime, dropTime: row.dropTime }),
   },
-  check: async (values) => {
-    if (values.routeId) found(await TransportRoute.findByPk(values.routeId), 'Route');
-  },
+  check: transport.checkStop,
 });
 
-r.get('/students', { ...manage, query: z.object({ search: z.string().max(100).default('') }) }, ({ query }) => transport.searchStudentsForTransport(query.search));
+r.get('/students', { ...manage, query: z.object({ search: z.string().max(100).default(''), pageSize: z.coerce.number().int().min(1).max(100).default(20) }) }, ({ query }) => transport.studentPage(query.search, query.pageSize));
 r.get('/students/:id', { ...view, ...byId }, ({ auth, params }) => transport.studentTransportInfo(auth, params.id));
 
 gridRoutes(r, '/assignments', {
@@ -96,11 +100,8 @@ gridRoutes(r, '/assignments', {
     startsOn: { label: 'From', type: 'date' },
     status: { label: 'Status', type: 'enum' },
   },
-  extra: (row) => ({ studentId: row.studentId, sessionId: row.sessionId, routeId: row.routeId, stopId: row.stopId }),
+  extra: (row) => ({ studentId: row.studentId, sessionId: row.sessionId, routeId: row.routeId, stopId: row.stopId, endsOn: row.endsOn }),
 }, { ...view, scope: transport.assignmentScope });
 
 r.post('/assignments', { ...manage, body: transport.assignmentSchema, status: 201 }, ({ body }) => transport.assignStudent(body));
-r.delete('/assignments/:id', { ...manage, ...byId }, async ({ params }) => {
-  const row = found(await StudentTransport.findByPk(params.id), 'Transport assignment');
-  await row.destroy();
-});
+r.delete('/assignments/:id', { ...manage, ...byId }, ({ params }) => transport.removeAssignment(params.id));

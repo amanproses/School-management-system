@@ -7,6 +7,7 @@ import { conflict, found, notFound, unprocessable } from '../../shared/errors.ts
 import { gridRoutes } from '../../shared/grid/export.ts';
 import { createRouter, idParams } from '../../shared/http/router.ts';
 import { amountSchema, money, sum } from '../../shared/money.ts';
+import { dateSchema } from '../../shared/person.ts';
 
 export const feeSetupRoutes = createRouter('/fee-setup');
 const r = feeSetupRoutes;
@@ -20,7 +21,7 @@ crudRoutes(r, {
 const structureSchema = z.object({
   sessionId: z.uuid(), classId: z.uuid(), name: z.string().trim().min(1, 'Enter a name').max(100), isActive: z.boolean().default(true),
   items: z.array(z.object({ categoryId: z.uuid(), amount: amountSchema })).min(1, 'Add at least one fee').max(30),
-  installments: z.array(z.object({ name: z.string().trim().min(1, 'Enter a name').max(60), dueOn: z.iso.date(), amount: amountSchema })).min(1, 'Add at least one installment').max(24),
+  installments: z.array(z.object({ name: z.string().trim().min(1, 'Enter a name').max(60), dueOn: dateSchema(), amount: amountSchema })).min(1, 'Add at least one installment').max(24),
 }).superRefine((v, ctx) => {
   if (new Set(v.items.map((i) => i.categoryId)).size !== v.items.length) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Use each fee category once' });
   if (new Set(v.installments.map((i) => i.name.toLowerCase())).size !== v.installments.length) ctx.addIssue({ code: 'custom', path: ['installments'], message: 'Give each installment its own name' });

@@ -18,7 +18,7 @@ const profileGroups: FieldGroup[] = [
 ];
 const isNew = (v: Values) => v.guardianMode !== "existing";
 const createSchema = formSchema(z.object({
-  ...profileShape, sessionId: choice("a session"), sectionId: choice("a section"), rollNumber: optionalText(20), admissionNumber: optionalText(30), admittedOn: optionalDate, relation: choice("a relation"), guardianMode: z.string(), parentId: z.string(), guardianName: z.string().trim().max(150), guardianPhone: z.string().trim(), guardianEmail: optionalEmail, occupation: optionalText(100),
+  ...profileShape, sessionId: choice("a session"), sectionId: choice("a section"), rollNumber: optionalText(20), admissionNumber: optionalText(30), admittedOn: optionalDate, relation: choice("a relation"), guardianMode: z.string(), parentId: z.string(), guardianName: z.string().trim().max(150), guardianPhone: z.string().trim().max(20).meta({ input: "tel", maxLength: 20 }), guardianEmail: optionalEmail, occupation: optionalText(100),
 }).superRefine((v, ctx) => {
   if (v.guardianMode === "existing") { if (!v.parentId) ctx.addIssue({ code: "custom", path: ["parentId"], message: "Choose a parent" }); return; }
   if (v.guardianName.length < 2) ctx.addIssue({ code: "custom", path: ["guardianName"], message: "Enter the full name" });

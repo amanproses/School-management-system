@@ -12,7 +12,7 @@ export interface Profile {
   roles: { id: string; code: string; name: string }[];
   permissions: string[];
   dashboard: DashboardKind;
-  school: { id: string; name: string; code: string; logoFileId: string | null; brandColor: string; timezone: string; currency: string; locale: string; onboarded: boolean } | null;
+  school: { id: string; name: string; code: string; logoFileId: string | null; brandColor: string; timezone: string; currency: string; locale: string; onboarded: boolean; subscription: { plan: string; status: string; endsOn: string; daysLeft: number; ended: boolean } | null } | null;
 }
 export interface Session extends Profile {
   can: (permission: string | readonly string[] | undefined) => boolean;

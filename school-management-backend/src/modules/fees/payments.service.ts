@@ -1,20 +1,24 @@
+import { buffer } from 'node:stream/consumers';
 import PDFDocument from 'pdfkit';
 import type { Response } from 'express';
 import { Op, type WhereOptions } from 'sequelize';
 import { z } from 'zod';
+import { logger } from '../../config/logger.ts';
 import { inTransaction, tenantQuery } from '../../database/connection.ts';
-import { FeeInvoice, Payment, PaymentAllocation, Refund, School, Student, type RefundPart } from '../../database/models/index.ts';
+import { FeeInvoice, Payment, PaymentAllocation, Refund, School, StoredFile, Student, StudentEnrollment, type RefundPart } from '../../database/models/index.ts';
 import { audit } from '../../shared/audit.ts';
 import type { AuthContext } from '../../shared/auth-context.ts';
 import { requireSchoolId } from '../../shared/context.ts';
 import { AppError, found, notFound, unprocessable } from '../../shared/errors.ts';
-import { endPdf, pdfFonts } from '../../shared/grid/export.ts';
+import { endPdf } from '../../shared/grid/export.ts';
 import { amountSchema, Decimal, money, sum } from '../../shared/money.ts';
 import { nextNumbers } from '../../shared/numbers.ts';
-import { text, today } from '../../shared/person.ts';
+import { dateSchema, text, today } from '../../shared/person.ts';
 import { gateway } from '../../shared/razorpay.ts';
+import { storage } from '../../shared/storage.ts';
 import { findStudent, ownedByStudentScope } from '../students/student-scope.ts';
 import { figures, refreshOverdue } from './billing.service.ts';
+import { drawReceipt } from './receipt.pdf.ts';
 
 const OPEN = ['pending', 'partially_paid', 'overdue'] as const;
 type Method = InstanceType<typeof Payment>['method'];
@@ -43,7 +47,7 @@ export async function receive({ invoiceIds, ...input }: Receive, allowExtra: boo
   return payment;
 }
 export const collectSchema = z.object({
-  studentId: z.uuid('Choose a student'), amount: amountSchema, method: z.enum(['cash', 'cheque', 'bank_transfer']), paidOn: z.iso.date().default(today).refine((d) => d <= today(), 'Must not be in the future'), reference: text(100), note: text(255),
+  studentId: z.uuid('Choose a student'), amount: amountSchema, method: z.enum(['cash', 'cheque', 'bank_transfer']), paidOn: dateSchema().default(today).refine((d) => d <= today(), 'Must not be in the future'), reference: text(100), note: text(255),
   invoiceIds: z.array(z.uuid()).min(1).max(100).optional(),
 }).refine((v) => v.method === 'cash' || v.reference, { path: ['reference'], message: 'Enter the cheque or transaction number' });
 export async function collect(auth: AuthContext, input: z.output<typeof collectSchema>) {
@@ -167,39 +171,41 @@ export async function summary() {
   return { ...owed!, collectedToday: got!.today, collectedThisMonth: got!.month, byClass, byMethod };
 }
 
+/** PDFs can hold PNG and JPEG pictures only. Without a usable logo the receipt draws an emblem. */
+async function receiptLogo(id: string | null) {
+  const file = id ? await StoredFile.findByPk(id) : null;
+  if (!file || !['image/png', 'image/jpeg'].includes(file.mimeType)) return null;
+  try {
+    return await buffer(await storage.get(file.storageKey));
+  } catch (error) {
+    logger.warn({ err: error, fileId: file.id }, 'The logo could not be read for a receipt');
+    return null;
+  }
+}
 export async function sendReceipt(auth: AuthContext, id: string, res: Response) {
-  type Full = Awaited<ReturnType<typeof findPayment>> & { student: { fullName: string; admissionNumber: string }; receiver: { name: string } | null; allocations: { amount: string; invoice: { invoiceNumber: string; title: string } }[] };
+  type Named = { name: string };
+  type Full = Awaited<ReturnType<typeof findPayment>> & { student: { id: string; fullName: string; admissionNumber: string }; receiver: Named | null; allocations: { amount: string; invoice: { id: string; invoiceNumber: string; title: string } }[] };
   const payment = (await findPayment(auth, id)) as Full;
   const school = found(await School.findByPk(requireSchoolId('receipt')));
-  const amount = (v: string) => `${school.currency} ${new Intl.NumberFormat(school.locale, { minimumFractionDigits: 2 }).format(Number(v))}`;
+  // The class the fee was billed for, which may differ from today's class.
+  const billed = payment.allocations.length ? await FeeInvoice.findByPk(payment.allocations[0]!.invoice.id, { attributes: ['sessionId'] }) : null;
+  const [enrollment, logo] = await Promise.all([
+    StudentEnrollment.findOne({ where: { studentId: payment.student.id, ...(billed ? { sessionId: billed.sessionId } : {}) }, include: [{ association: 'class' }, { association: 'section' }, { association: 'session' }], order: [['enrolledOn', 'DESC']] }) as unknown as Promise<{ class: Named; section: Named | null; session: Named } | null>,
+    receiptLogo(school.logoFileId),
+  ]);
+  const doc = new PDFDocument({ size: 'A5', margin: 0, info: { Title: `Receipt ${payment.receiptNumber}`, Author: school.name } });
+  drawReceipt(doc, {
+    school: { name: school.name, address: [school.addressLine, school.city, school.state, school.postalCode].filter(Boolean).join(', '), contact: [school.phone, school.email].filter(Boolean).join('  |  '), brandColor: school.brandColor, currency: school.currency, locale: school.locale, logo },
+    receiptNumber: payment.receiptNumber, paidOn: payment.paidOn, reference: payment.reference, receivedBy: payment.receiver?.name ?? null,
+    method: payment.method === 'razorpay' ? 'Online (Razorpay)' : payment.method.replaceAll('_', ' ').replace(/^./, (m) => m.toUpperCase()),
+    student: { name: payment.student.fullName, admissionNumber: payment.student.admissionNumber, className: enrollment ? [enrollment.class.name, enrollment.section?.name].filter(Boolean).join(', section ') : null, session: enrollment?.session.name ?? null },
+    lines: payment.allocations.map((a) => ({ title: a.invoice.title, invoiceNumber: a.invoice.invoiceNumber, amount: a.amount })),
+    advance: payment.unallocated, amount: payment.amount, refunded: payment.refunded,
+  });
+  // Sent only after drawing worked, so an error can still be answered properly.
   res.type('application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${payment.receiptNumber}.pdf"`);
   res.setHeader('Cache-Control', 'private, no-store');
-  const doc = new PDFDocument({ size: 'A5', margin: 36, info: { Title: `Receipt ${payment.receiptNumber}` } });
   doc.pipe(res);
-  const right = doc.page.width - 36;
-  const row = (left: string, value: string, bold = false) => {
-    const y = doc.y;
-    doc.font(bold ? pdfFonts.bold : pdfFonts.regular).fontSize(9).fillColor('#0F172A').text(left, 36, y, { width: 230 });
-    const end = doc.y;
-    doc.text(value, 230, y, { width: right - 230, align: 'right' });
-    doc.y = Math.max(end, doc.y) + 5;
-  };
-  const rule = () => { doc.moveTo(36, doc.y).lineTo(right, doc.y).lineWidth(0.5).strokeColor('#E2E8F0').stroke(); doc.y += 8; };
-  doc.font(pdfFonts.bold).fontSize(13).fillColor('#172554').text(school.name);
-  doc.font(pdfFonts.regular).fontSize(8).fillColor('#64748B').text([school.addressLine, school.city, school.state, school.postalCode].filter(Boolean).join(', ')).text(`${school.phone}  ${school.email}`).moveDown();
-  doc.font(pdfFonts.bold).fontSize(11).fillColor('#0F172A').text('Fee receipt').moveDown(0.5);
-  row('Receipt number', payment.receiptNumber);
-  row('Date', payment.paidOn.split('-').reverse().join('-'));
-  row('Student', `${payment.student.fullName} (${payment.student.admissionNumber})`);
-  row('Paid by', payment.method.replaceAll('_', ' ').replace(/^./, (m) => m.toUpperCase()));
-  if (payment.reference) row('Reference', payment.reference);
-  rule();
-  for (const a of payment.allocations) row(`${a.invoice.title} (${a.invoice.invoiceNumber})`, amount(a.amount));
-  if (Number(payment.unallocated)) row('Paid in advance', amount(payment.unallocated));
-  rule();
-  row('Amount received', amount(payment.amount), true);
-  if (Number(payment.refunded)) row('Refunded since', amount(payment.refunded));
-  doc.moveDown().font(pdfFonts.regular).fontSize(8).fillColor('#64748B').text(payment.receiver ? `Received by ${payment.receiver.name}` : 'Received online', 36).text('This receipt was created by computer and needs no signature.');
   await endPdf(doc, res);
 }

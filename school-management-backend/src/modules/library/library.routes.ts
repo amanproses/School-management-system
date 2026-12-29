@@ -2,7 +2,7 @@ import { Op } from 'sequelize';
 import { z } from 'zod';
 import { Book, BookCategory, BookCopy, BookIssue } from '../../database/models/index.ts';
 import { crudRoutes } from '../../shared/crud.ts';
-import { found, unprocessable } from '../../shared/errors.ts';
+import { found } from '../../shared/errors.ts';
 import { gridRoutes } from '../../shared/grid/export.ts';
 import { createRouter, idParams } from '../../shared/http/router.ts';
 import { text } from '../../shared/person.ts';
@@ -40,18 +40,9 @@ gridRoutes(r, '/books', {
 }, view);
 
 r.post('/books', { ...manage, body: library.bookSchema, status: 201 }, ({ body }) => library.createBook(body));
-r.get('/books/:id', { ...view, ...byId }, ({ params }) => library.bookDetail(params.id));
-r.patch('/books/:id', { ...manage, ...byId, body: library.bookSchema.omit({ copies: true }).partial() }, async ({ params, body }) => {
-  const book = found(await Book.findByPk(params.id), 'Book');
-  if (body.categoryId) found(await BookCategory.findByPk(body.categoryId), 'Category');
-  await book.update(body);
-  return library.bookDetail(book.id);
-});
-r.delete('/books/:id', { ...manage, ...byId }, async ({ params }) => {
-  const book = found(await Book.findByPk(params.id), 'Book');
-  if (await BookIssue.count({ where: { bookId: book.id, status: 'issued' } })) throw unprocessable('Return all issued copies before deleting this book');
-  await book.destroy();
-});
+r.get('/books/:id', { ...view, ...byId }, ({ auth, params }) => library.bookDetail(auth, params.id));
+r.patch('/books/:id', { ...manage, ...byId, body: library.bookSchema.omit({ copies: true }).partial() }, ({ auth, params, body, req }) => library.updateBook(auth, params.id, body, req.body));
+r.delete('/books/:id', { ...manage, ...byId }, ({ params }) => library.deleteBook(params.id));
 r.post('/books/:id/copies', { ...manage, ...byId, body: library.addCopiesSchema, status: 201 }, ({ params, body }) => library.addCopies(params.id, body));
 
 gridRoutes(r, '/copies', {
@@ -67,11 +58,11 @@ gridRoutes(r, '/copies', {
 }, view);
 r.patch('/copies/:id', { ...manage, ...byId, body: library.copyStatusSchema }, ({ params, body }) => library.updateCopyStatus(params.id, body));
 
-r.get('/borrowers', { ...issue, query: z.object({ search: z.string().max(100).default('') }) }, ({ query }) => library.listBorrowers(query.search));
+r.get('/borrowers', { ...issue, query: z.object({ type: z.enum(['student', 'employee']).default('student'), search: z.string().max(100).default(''), pageSize: z.coerce.number().int().min(1).max(100).default(20) }) }, ({ query }) => library.borrowerPage(query.type, query.search, query.pageSize));
 
 gridRoutes(r, '/issues', {
   name: 'book-issues', title: 'Book issues', model: BookIssue, defaultSort: 'issuedOn:desc',
-  include: [{ association: 'book' }, { association: 'copy' }, { association: 'student', paranoid: false }, { association: 'employee', paranoid: false }],
+  include: [{ association: 'book', paranoid: false }, { association: 'copy' }, ...library.borrowers],
   fields: {
     accessionNumber: { label: 'Accession no.', type: 'text', path: 'copy.accessionNumber', searchable: true },
     title: { label: 'Book', type: 'text', path: 'book.title', searchable: true },
@@ -91,7 +82,7 @@ r.get('/issues/:id', { ...view, ...byId }, async ({ auth, params }) => {
   const scope = await library.issueScope(auth);
   return found(await BookIssue.findOne({
     where: { [Op.and]: [{ id: params.id }, ...(scope ? [scope] : [])] },
-    include: [{ association: 'book' }, { association: 'copy' }, { association: 'student', paranoid: false }, { association: 'employee', paranoid: false }],
+    include: [{ association: 'book', paranoid: false }, { association: 'copy' }, ...library.borrowers],
   }), 'Book issue');
 });
 r.post('/issues', { ...issue, body: library.issueSchema, status: 201 }, ({ auth, body }) => library.issueBook(auth, body));

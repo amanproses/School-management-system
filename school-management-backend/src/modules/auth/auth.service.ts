@@ -9,6 +9,7 @@ import { runAsPlatform, runAsSchool } from '../../shared/context.ts';
 import { AppError, badRequest, forbidden, found, notFound, unauthorized } from '../../shared/errors.ts';
 import { sendMail } from '../../shared/mail.ts';
 import { hashPassword, verifyPassword } from '../../shared/password.ts';
+import { subscriptionOf } from '../../shared/plan-limits.ts';
 import { randomToken, sha256 } from '../../shared/tokens.ts';
 import { uuid } from '../../shared/uuid.ts';
 
@@ -197,6 +198,7 @@ export async function profile(auth: AuthContext) {
     school: school && {
       id: school.id, name: school.name, code: school.code, logoFileId: school.logoFileId, brandColor: school.brandColor,
       timezone: school.timezone, currency: school.currency, locale: school.locale, onboarded: Boolean(school.onboardingCompletedAt),
+      subscription: await subscriptionOf(school.id, school.timezone),
     },
   };
 }

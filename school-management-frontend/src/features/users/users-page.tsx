@@ -11,10 +11,11 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormSkeleton, LoadingButton } from "@/components/feedback/loaders";
 import { ErrorState, StatusBadge } from "@/components/feedback/states";
-import { CheckboxGroupField, showFormError, TextField } from "@/components/forms/fields";
+import { CheckboxGroupField, FormLimits, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { emailText, phoneText, requiredText } from "@/features/resources/schemas";
 import { api, messageOf, type Page } from "@/lib/api";
 import { humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -24,9 +25,9 @@ interface UserDetail { id: string; name: string; email: string; phone: string | 
 interface RoleRow extends GridRow { name: string; description: string | null; isActive: boolean }
 
 export const userSchema = z.object({
-  name: z.string().trim().min(2, "Enter the full name"),
-  email: z.email("Enter a valid email address"),
-  phone: z.union([z.literal(""), z.string().regex(/^[+\d][\d\s-]{6,19}$/, "Enter a valid phone number")]),
+  name: requiredText("the full name", 150).min(2, "Enter the full name"),
+  email: emailText,
+  phone: z.union([z.literal(""), phoneText]),
   roleIds: z.array(z.string()),
 });
 type UserForm = z.infer<typeof userSchema>;
@@ -54,6 +55,7 @@ function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<R
   const editsRoles = !isSelf && (!user || user.userType === "staff");
   const current = user?.roles.map((r) => r.id) ?? [];
   const { control, handleSubmit, setError, formState } = useForm<UserForm>({
+    mode: "onTouched",
     resolver: zodResolver(editsRoles ? userSchema.extend({ roleIds: z.array(z.string()).min(1, "Choose at least one role") }) : userSchema),
     defaultValues: { name: user?.name ?? "", email: user?.email ?? "", phone: user?.phone ?? "", roleIds: current },
   });
@@ -77,7 +79,7 @@ function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<R
   });
   const options = roles.rows.filter((r) => r.isActive || current.includes(r.id)).filter((r) => !["Parent", "Student"].includes(r.name)).map((r) => ({ value: r.id, label: r.name, description: r.description }));
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="flex min-h-0 flex-1 flex-col">
+    <FormLimits schema={userSchema}><form onSubmit={(e) => void submit(e)} noValidate className="flex min-h-0 flex-1 flex-col">
       <fieldset disabled={!editable} className="flex-1 space-y-4 overflow-y-auto p-4">
         <TextField control={control} name="name" label="Full name" required />
         <TextField control={control} name="email" label="Email" type="email" required hint="Used to sign in" />
@@ -95,7 +97,7 @@ function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<R
         <Button type="button" variant="outline" onClick={onClose}>{editable ? "Cancel" : "Close"}</Button>
         {editable && <LoadingButton type="submit" loading={formState.isSubmitting}>{user ? "Save changes" : "Add user"}</LoadingButton>}
       </SheetFooter>
-    </form>
+    </form></FormLimits>
   );
 }
 export function UsersPage({ embedded }: { embedded?: boolean }) {

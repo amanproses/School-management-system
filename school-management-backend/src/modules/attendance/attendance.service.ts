@@ -6,7 +6,7 @@ import { ATTENDANCE } from '../../database/models/classroom.ts';
 import { audit } from '../../shared/audit.ts';
 import type { AuthContext } from '../../shared/auth-context.ts';
 import { conflict, found, notFound, unprocessable } from '../../shared/errors.ts';
-import { text, today } from '../../shared/person.ts';
+import { dateSchema, text, today } from '../../shared/person.ts';
 import { assignmentsOf, currentSession, findStudent, isPortal, studentScope } from '../students/student-scope.ts';
 
 /** Sections whose attendance the user works with. Undefined means every section. */
@@ -66,7 +66,7 @@ export async function sectionDay(auth: AuthContext, sectionId: string | undefine
 }
 
 export const markSchema = z.object({
-  sectionId: z.uuid('Choose a section'), date: z.iso.date().refine((d) => d <= today(), 'Attendance cannot be marked for a future date'),
+  sectionId: z.uuid('Choose a section'), date: dateSchema().refine((d) => d <= today(), 'Attendance cannot be marked for a future date'),
   entries: z.array(z.object({ studentId: z.uuid(), status: z.enum(ATTENDANCE), note: text(255) })).min(1).max(300),
 }).refine((v) => new Set(v.entries.map((e) => e.studentId)).size === v.entries.length, { path: ['entries'], message: 'A student is listed twice' });
 

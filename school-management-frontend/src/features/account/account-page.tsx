@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import type { z } from "zod";
 import { FormSkeleton, LoadingButton } from "@/components/feedback/loaders";
 import { ErrorState } from "@/components/feedback/states";
-import { showFormError, TextField } from "@/components/forms/fields";
+import { FormLimits, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { changePasswordSchema } from "@/features/auth/schemas";
 import { api, messageOf } from "@/lib/api";
@@ -34,12 +34,12 @@ function PasswordForm() {
     }
   });
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
-      <TextField control={control} name="currentPassword" label="Current password" type="password" autoComplete="current-password" />
-      <TextField control={control} name="password" label="New password" type="password" autoComplete="new-password" hint="At least 10 characters, with a letter and a number" />
-      <TextField control={control} name="confirm" label="Confirm new password" type="password" autoComplete="new-password" />
+    <FormLimits schema={changePasswordSchema}><form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
+      <TextField control={control} required name="currentPassword" label="Current password" type="password" autoComplete="current-password" />
+      <TextField control={control} required name="password" label="New password" type="password" autoComplete="new-password" hint="At least 10 characters, with a letter and a number" />
+      <TextField control={control} required name="confirm" label="Confirm new password" type="password" autoComplete="new-password" />
       <LoadingButton type="submit" size="sm" loading={formState.isSubmitting}>Change password</LoadingButton>
-    </form>
+    </form></FormLimits>
   );
 }
 function Sessions() {

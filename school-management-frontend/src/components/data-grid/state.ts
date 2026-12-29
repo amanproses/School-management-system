@@ -1,5 +1,6 @@
 import { isGroup, type Condition, type FieldType, type FilterGroup, type GridColumn, type GridConfig, type GridRow, type GridState, type SavedView } from "./types";
 
+export const ROW_NUM = "__index";
 export const SELECT = "__select";
 export const ACTIONS = "__actions";
 export const emptyFilter: FilterGroup = { op: "and", conditions: [] };
@@ -79,14 +80,31 @@ export function defaultState<R extends GridRow>(config: GridConfig<R>): GridStat
     density: "standard",
   };
 }
+function sanitizeSort(sort: string, allowedKeys?: ReadonlySet<string>) {
+  return sort
+    .split(",")
+    .slice(0, 5)
+    .filter((part) => {
+      const [key = "", dir = "asc"] = part.split(":");
+      return Boolean(key) && (!allowedKeys || allowedKeys.has(key)) && (dir === "asc" || dir === "desc");
+    })
+    .join(",");
+}
+function resolveSort(raw: string | null | undefined, fallback: string, allowedKeys?: ReadonlySet<string>) {
+  if (raw === null || raw === undefined) return fallback;
+  if (raw === "") return "";
+  return sanitizeSort(raw, allowedKeys) || fallback;
+}
+
 /** Columns added or removed since the view was saved must not break it. */
-export function applyView(base: GridState, view: SavedView | undefined): GridState {
+export function applyView(base: GridState, view: SavedView | undefined, allowedSortKeys?: ReadonlySet<string>): GridState {
   if (!view) return base;
-  const { filter, columnOrder, columnPinning, ...rest } = view.state;
+  const { filter, columnOrder, columnPinning, sort, ...rest } = view.state;
   const known = new Set(base.columnOrder);
   const kept = (columnOrder ?? base.columnOrder).filter((k) => known.has(k));
   return {
     ...base, ...rest, page: 1,
+    sort: resolveSort(sort, base.sort, allowedSortKeys),
     filter: parseFilter(filter),
     columnOrder: [...kept, ...base.columnOrder.filter((k) => !kept.includes(k))],
     columnPinning: { start: (columnPinning?.start ?? base.columnPinning.start).filter((k) => known.has(k)), end: (columnPinning?.end ?? base.columnPinning.end).filter((k) => known.has(k)) },
@@ -99,7 +117,7 @@ export function viewStateOf(state: GridState): SavedView["state"] {
 }
 
 /** The address bar holds what is being looked at, so a link or the back button returns to the same list. */
-export function readUrl(base: GridState, params: URLSearchParams): GridState {
+export function readUrl(base: GridState, params: URLSearchParams, allowedSortKeys?: ReadonlySet<string>): GridState {
   let columnFilters = base.columnFilters;
   const raw = params.get("cf");
   if (raw) columnFilters = Object.fromEntries(new URLSearchParams(raw));
@@ -108,18 +126,18 @@ export function readUrl(base: GridState, params: URLSearchParams): GridState {
     page: positive(params.get("page"), base.page, 100_000),
     pageSize: positive(params.get("size"), base.pageSize, 100),
     search: params.get("q") ?? base.search,
-    sort: params.get("sort") ?? base.sort,
+    sort: resolveSort(params.get("sort"), base.sort, allowedSortKeys),
     filter: params.has("f") ? parseFilter(params.get("f")) : base.filter,
     columnFilters,
   };
 }
-export function writeUrl(state: GridState, current: URLSearchParams) {
+export function writeUrl(state: GridState, current: URLSearchParams, defaultSort?: string) {
   const next = new URLSearchParams(current);
   const set = (key: string, value: string) => (value ? next.set(key, value) : next.delete(key));
   set("page", state.page > 1 ? String(state.page) : "");
   set("size", state.pageSize !== 25 ? String(state.pageSize) : "");
   set("q", state.search);
-  set("sort", state.sort);
+  set("sort", defaultSort !== undefined && state.sort === defaultSort ? "" : state.sort);
   const filter = prune(state.filter);
   set("f", filter.conditions.length ? JSON.stringify(filter) : "");
   set("cf", new URLSearchParams(Object.entries(state.columnFilters).filter(([, v]) => v)).toString());

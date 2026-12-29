@@ -27,7 +27,7 @@ function smtpMailer(): Mailer {
 /** Tests read sent messages from here instead of a mailbox. */
 export const testOutbox: Mail[] = [];
 const testMailer: Mailer = { send: async (mail) => void testOutbox.push(mail) };
-export const mailer: Mailer = env.NODE_ENV === 'test' ? testMailer : env.MAIL_DRIVER === 'smtp' ? smtpMailer() : logMailer;
+export const mailer: Mailer = process.env.VITEST ? testMailer : env.MAIL_DRIVER === 'smtp' ? smtpMailer() : logMailer;
 
 /** Mail goes out after the change is committed. A delivery failure is logged and does not undo the change. */
 export async function sendMail(mail: Mail): Promise<boolean> {

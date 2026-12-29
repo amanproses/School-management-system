@@ -18,7 +18,7 @@ test("a fee is charged, collected in parts, refunded, and seen by the parent", a
   const form = page.getByRole("dialog");
   await form.getByRole("textbox", { name: "For" }).fill(title);
   await choose(page, "Fee category", "Activities");
-  await form.getByRole("textbox", { name: "Amount" }).fill("500");
+  await form.getByRole("spinbutton", { name: "Amount" }).fill("500");
   await form.getByLabel("Due").fill(due);
   await form.getByRole("button", { name: "Add charge" }).click();
   await expect(page.getByText("Charge added")).toBeVisible();
@@ -29,10 +29,10 @@ test("a fee is charged, collected in parts, refunded, and seen by the parent", a
   // Only this charge, whatever else the student owes.
   for (const box of await page.getByRole("checkbox", { name: /^Pay / }).all()) if ((await box.getAttribute("aria-label")) !== `Pay ${title}`) await box.click();
   await page.getByRole("button", { name: /^Collect .*500/ }).click();
-  await form.getByRole("textbox", { name: "Amount" }).fill("501");
+  await form.getByRole("spinbutton", { name: "Amount" }).fill("501");
   await form.getByRole("button", { name: "Collect payment" }).click();
   await expect(page.getByText("More than is owed")).toBeVisible();
-  await form.getByRole("textbox", { name: "Amount" }).fill("200");
+  await form.getByRole("spinbutton", { name: "Amount" }).fill("200");
   await form.getByRole("button", { name: "Collect payment" }).click();
   const receipt = /RCT\d{5}/.exec((await page.getByText(/^Receipt RCT\d{5} created$/).textContent())!)![0];
   await expect(line).toContainText("Partially paid");

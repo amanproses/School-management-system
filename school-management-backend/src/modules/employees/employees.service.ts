@@ -8,7 +8,7 @@ import type { AuthContext } from '../../shared/auth-context.ts';
 import { conflict, forbidden, found, notFound, unprocessable } from '../../shared/errors.ts';
 import { amountSchema } from '../../shared/money.ts';
 import { nextNumber } from '../../shared/numbers.ts';
-import { addressFields, claimFile, fullName, onlySent, optionalEmail, optionalId, personFields, text, today } from '../../shared/person.ts';
+import { addressFields, claimFile, dateSchema, fullName, onlySent, optionalEmail, optionalId, personFields, text, today, yearsAgo } from '../../shared/person.ts';
 import { assertWithinPlan } from '../../shared/plan-limits.ts';
 import { registerFileAccess } from '../files/files.service.ts';
 import { closeAccount, type documentSchema } from '../students/students.service.ts';
@@ -16,8 +16,8 @@ import { assertAdminRemains, createAccount, grantableRoles } from '../users/user
 import { phoneSchema } from '../users/users.validator.ts';
 
 const profile = {
-  ...personFields, email: optionalEmail, phone: phoneSchema, ...addressFields, photoFileId: optionalId, departmentId: optionalId, designationId: optionalId, joinedOn: z.iso.date(),
-  qualifications: z.array(z.object({ title: z.string().trim().min(1, 'Enter the qualification').max(120), institution: text(150), year: z.number().int().min(1950).max(2100).nullish() })).max(15).default([]),
+  ...personFields, dateOfBirth: personFields.dateOfBirth.refine((v) => v === null || v <= yearsAgo(18), 'Staff must be at least 18 years old'), email: optionalEmail, phone: phoneSchema, ...addressFields, photoFileId: optionalId, departmentId: optionalId, designationId: optionalId, joinedOn: dateSchema(),
+  qualifications: z.array(z.object({ title: z.string().trim().min(1, 'Enter the qualification').max(120), institution: text(150), year: z.number().int().min(1950).refine((v) => v <= new Date().getUTCFullYear() + 1, 'The year is in the future').nullish() })).max(15).default([]),
   experienceYears: z.number().int().min(0).max(70).nullish().transform((v) => v ?? null), emergencyContact: text(150),
   salary: z.preprocess((v) => (v === '' ? null : v), amountSchema.nullish()).transform((v) => v ?? null),
 };
@@ -99,7 +99,7 @@ export async function getOwn(auth: AuthContext) {
   return row && describe(row, true, true);
 }
 
-export const leftSchema = z.object({ leftOn: z.iso.date().default(today) });
+export const leftSchema = z.object({ leftOn: dateSchema().default(today) });
 export const markLeft = (auth: AuthContext, id: string, leftOn: string) =>
   inTransaction(async () => {
     const row = await findEmployee(auth, id, true);
@@ -186,7 +186,7 @@ export const unassign = (id: string) =>
 
 const time = z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Enter a time').nullish()).transform((v) => (v ? v.slice(0, 5) + ':00' : null));
 export const staffAttendanceSchema = z.object({
-  date: z.iso.date().refine((d) => d <= today(), 'Attendance cannot be marked for a future date'),
+  date: dateSchema().refine((d) => d <= today(), 'Attendance cannot be marked for a future date'),
   entries: z.array(z.object({ employeeId: z.uuid(), status: z.enum(['present', 'absent', 'late', 'half_day', 'leave']), checkIn: time, checkOut: time, note: text(255) }).refine((e) => !e.checkIn || !e.checkOut || e.checkOut > e.checkIn, { path: ['checkOut'], message: 'Must be after the check-in time' })).min(1).max(500),
 }).refine((v) => new Set(v.entries.map((e) => e.employeeId)).size === v.entries.length, { path: ['entries'], message: 'A person is listed twice' });
 const working = (date: string) => ({ joinedOn: { [Op.lte]: date }, [Op.or]: [{ leftOn: null }, { leftOn: { [Op.gte]: date } }] });

@@ -1,12 +1,12 @@
 import { Op } from 'sequelize';
 import { z } from 'zod';
 import { inTransaction } from '../../database/connection.ts';
-import { FeeCategory, FeeDiscount, FeeInstallment, FeeInvoice, FeeInvoiceItem, FeeStructure, FeeStructureItem, Student, StudentEnrollment } from '../../database/models/index.ts';
+import { AcademicSession, FeeCategory, FeeDiscount, FeeInstallment, FeeInvoice, FeeInvoiceItem, FeeStructure, FeeStructureItem, Student, StudentEnrollment, StudentTransport } from '../../database/models/index.ts';
 import { audit } from '../../shared/audit.ts';
 import { found, notFound, unprocessable } from '../../shared/errors.ts';
 import { amountSchema, Decimal, money, sum } from '../../shared/money.ts';
 import { nextNumbers } from '../../shared/numbers.ts';
-import { today } from '../../shared/person.ts';
+import { dateSchema, optionalId, today } from '../../shared/person.ts';
 
 type Invoice = InstanceType<typeof FeeInvoice>;
 type Installment = Pick<InstanceType<typeof FeeInstallment>, 'name' | 'dueOn' | 'amount'>;
@@ -83,7 +83,7 @@ export async function invoiceEnrolment(enrollment: { studentId: string; sessionI
 }
 
 export const invoiceSchema = z.object({
-  studentId: z.uuid('Choose a student'), title: z.string().trim().min(1, 'Enter a title').max(160), dueOn: z.iso.date('Choose a date'),
+  studentId: z.uuid('Choose a student'), title: z.string().trim().min(1, 'Enter a title').max(160), dueOn: dateSchema('Choose a date'),
   items: z.array(z.object({ categoryId: z.uuid('Choose a category'), amount: amountSchema })).min(1, 'Add at least one fee').max(30),
 });
 export const createInvoice = (input: z.output<typeof invoiceSchema>) =>
@@ -99,6 +99,39 @@ export const createInvoice = (input: z.output<typeof invoiceSchema>) =>
     await FeeInvoiceItem.bulkCreate(input.items.map((i) => ({ ...i, invoiceId: row.id, description: categories.get(i.categoryId)! })));
     await audit({ action: 'invoice.create', entityType: 'invoice', entityId: row.id, summary: `${row.invoiceNumber}, ${student.fullName}`, after: row.get({ plain: true }) });
     return row;
+  });
+
+export const transportBillSchema = z.object({ month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'Choose a month'), dueOn: dateSchema(), routeId: optionalId });
+/** One transport invoice per rider and month. A stop may have its own price, otherwise the route's price counts. Running it again bills only who is missing. */
+export const billTransport = ({ month, dueOn, routeId }: z.output<typeof transportBillSchema>) =>
+  inTransaction(async () => {
+    if (dueOn < today()) throw unprocessable('The due date has already passed');
+    const session = found(await AcademicSession.findOne({ where: { isCurrent: true } }), 'Current session');
+    if (month < session.startsOn.slice(0, 7) || month > session.endsOn.slice(0, 7)) throw unprocessable(`Choose a month of ${session.name}`);
+    const [first, last] = [`${month}-01`, new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10)];
+    type Rider = InstanceType<typeof StudentTransport> & { route: { name: string; monthlyFee: string }; stop: { monthlyFee: string | null } };
+    const riders = (await StudentTransport.findAll({
+      where: { sessionId: session.id, status: 'active', startsOn: { [Op.lte]: last }, [Op.or]: [{ endsOn: null }, { endsOn: { [Op.gte]: first } }], ...(routeId ? { routeId } : {}) },
+      include: [{ association: 'route', attributes: ['name', 'monthlyFee'] }, { association: 'stop', attributes: ['monthlyFee'] }, { association: 'student', attributes: ['id'], where: { status: 'active' }, required: true }],
+    })) as Rider[];
+    const ids = riders.map((r) => r.studentId);
+    await Student.findAll({ attributes: ['id'], where: { id: ids }, order: [['id', 'ASC']], lock: true });
+    const sourceKey = `transport:${month}`;
+    const billed = new Set((await FeeInvoice.findAll({ attributes: ['studentId'], where: { studentId: ids, sourceKey } })).map((i) => i.studentId));
+    const classOf = new Map((await StudentEnrollment.findAll({ where: { sessionId: session.id, studentId: ids, status: 'active' } })).map((e) => [e.studentId, e.classId]));
+    const wanted = riders.map((r) => ({ r, fee: r.stop.monthlyFee ?? r.route.monthlyFee })).filter(({ r, fee }) => Number(fee) > 0 && !billed.has(r.studentId) && classOf.has(r.studentId));
+    if (wanted.length) {
+      const [category] = await FeeCategory.findOrCreate({ where: { name: 'Transport' }, defaults: { name: 'Transport', description: 'School bus' } });
+      const numbers = await nextNumbers('invoice', 'INV', wanted.length);
+      const label = new Date(`${first}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      const rows = await FeeInvoice.bulkCreate(wanted.map(({ r, fee }, n) => ({
+        invoiceNumber: numbers[n]!, studentId: r.studentId, sessionId: session.id, classId: classOf.get(r.studentId)!, sourceKey, title: `Transport, ${label}`, issuedOn: today(), dueOn,
+        subtotal: fee, discount: '0.00', ...figures({ subtotal: fee, discount: 0, paid: 0, waived: 0, dueOn }),
+      })));
+      await FeeInvoiceItem.bulkCreate(rows.map((row, n) => ({ invoiceId: row.id, categoryId: category.id, description: `Transport, ${wanted[n]!.r.route.name}`, amount: wanted[n]!.fee })));
+      await audit({ action: 'invoice.transport', entityType: 'invoice', summary: `${label}, ${rows.length} invoices` });
+    }
+    return { created: wanted.length, skipped: riders.length - wanted.length };
   });
 
 async function change(id: string, action: string, reason: string, values: (row: Invoice) => Partial<Invoice>) {

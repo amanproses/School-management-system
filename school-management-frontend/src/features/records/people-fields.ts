@@ -1,14 +1,14 @@
 import type { FormField, Values } from "@/components/forms/record-form";
-import { optionalChoice, optionalDate, optionalText, requiredText } from "@/features/resources/schemas";
-import { humanize } from "@/lib/format";
+import { optionalChoice, optionalDate, optionalPin, optionalText, requiredText } from "@/features/resources/schemas";
+import { humanize, localToday } from "@/lib/format";
 
 export const asOptions = (values: readonly string[]) => values.map((value) => ({ value, label: humanize(value) }));
 export const genders = asOptions(["female", "male", "other"]);
 export const relations = asOptions(["mother", "father", "guardian", "other"]);
-export const personFields: FormField[] = [{ name: "firstName", label: "First name", required: true }, { name: "lastName", label: "Last name" }, { name: "gender", label: "Gender", kind: "select", options: genders }, { name: "dateOfBirth", label: "Date of birth", kind: "date" }];
+export const personFields: FormField[] = [{ name: "firstName", label: "First name", required: true }, { name: "lastName", label: "Last name" }, { name: "gender", label: "Gender", kind: "select", options: genders }, { name: "dateOfBirth", label: "Date of birth", kind: "date", max: localToday }];
 export const personShape = { firstName: requiredText("the first name", 80), lastName: optionalText(80), gender: optionalChoice, dateOfBirth: optionalDate };
-export const addressFields: FormField[] = [{ name: "addressLine", label: "Address", wide: true }, { name: "city", label: "City" }, { name: "state", label: "State" }, { name: "postalCode", label: "PIN code" }];
-export const addressShape = { addressLine: optionalText(255), city: optionalText(100), state: optionalText(100), postalCode: optionalText(20) };
+export const addressFields: FormField[] = [{ name: "addressLine", label: "Address", wide: true }, { name: "city", label: "City" }, { name: "state", label: "State" }, { name: "postalCode", label: "PIN code", hint: "6 digits" }];
+export const addressShape = { addressLine: optionalText(255), city: optionalText(100), state: optionalText(100), postalCode: optionalPin };
 export const addressOf = (r: Values) => [r.addressLine, r.city, r.state, r.postalCode].filter(Boolean).join(", ");
 export const sectionLabel = (r: Values) => `${String(r.className)} – ${String(r.name)}`;
 export const sectionField: FormField = { name: "sectionId", label: "Class and section", required: true, source: { endpoint: "/academics/sections", label: sectionLabel } };

@@ -1,13 +1,13 @@
-import { expect, expectNoOverflow, PASSWORD, signIn, test } from "./helpers";
+import { expect, expectNoOverflow, PASSWORD, rowAction, signIn, test } from "./helpers";
 
 test("visitors are sent to sign in and returned to the page they wanted", async ({ page }) => {
   await page.goto("/app/users");
   await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fusers/);
   await page.getByLabel("Email").fill("school.admin@greenfield.test");
-  await page.getByLabel("Password").fill("wrong-password");
+  await page.getByLabel("Password", { exact: true }).fill("wrong-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Email or password is incorrect" })).toBeVisible();
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/app\/users/);
   await expect(page.getByRole("button", { name: "Demo Teacher" })).toBeVisible();
@@ -41,7 +41,7 @@ test("search, sort, filter and export", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("1–2 of 2")).toBeVisible();
   await page.getByRole("button", { name: "Clear", exact: true }).click();
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByRole("button", { name: "Add condition" }).click();
   await page.getByLabel("Value").fill("Librarian");
   await expect(page.getByText("1–1 of 1")).toBeVisible();
@@ -79,8 +79,7 @@ test("an administrator adds a role and a user, then removes them", async ({ page
 
   await page.getByRole("searchbox", { name: "Search Users" }).fill(tag);
   await expect(page.getByText("1–1 of 1")).toBeVisible();
-  await page.getByRole("button", { name: "Row actions" }).click();
-  await page.getByRole("menuitem", { name: "Deactivate" }).click();
+  await rowAction(page, "Deactivate");
   await page.getByRole("alertdialog").getByRole("button", { name: "Deactivate" }).click();
   await expect(page.getByText("User deactivated")).toBeVisible();
   await expect(page.getByRole("cell", { name: "Inactive" })).toBeVisible();

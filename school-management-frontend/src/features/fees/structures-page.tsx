@@ -11,7 +11,7 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormSkeleton, LoadingButton } from "@/components/feedback/loaders";
 import { ErrorState, StatusBadge } from "@/components/feedback/states";
-import { SelectField, showFormError, SwitchField, TextField } from "@/components/forms/fields";
+import { FormLimits, SelectField, showFormError, SwitchField, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -24,8 +24,8 @@ import { useSession } from "@/lib/session";
 const total = (rows: { amount?: string }[] | undefined) => (rows ?? []).reduce((n, r) => n + toPaise(r.amount ?? ""), 0);
 export const structureSchema = z.object({
   sessionId: choice("a session"), classId: choice("a class"), name: requiredText("a name"), isActive: z.boolean(),
-  items: z.array(z.object({ categoryId: choice("a category"), amount: amountText })).min(1, "Add at least one fee"),
-  installments: z.array(z.object({ name: requiredText("a name", 60), dueOn: requiredDate, amount: amountText })).min(1, "Add at least one installment"),
+  items: z.array(z.object({ categoryId: choice("a category"), amount: amountText })).min(1, "Add at least one fee").max(30, "Use at most 30 fees"),
+  installments: z.array(z.object({ name: requiredText("a name", 60), dueOn: requiredDate, amount: amountText })).min(1, "Add at least one installment").max(24, "Use at most 24 installments"),
 }).refine((v) => total(v.items) === total(v.installments), { path: ["installments"], message: "Installments must add up to the total fees" });
 type StructureForm = z.infer<typeof structureSchema>;
 interface Detail extends StructureForm { id: string }
@@ -35,7 +35,7 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
   const { school } = useSession();
   const [sessions, classes, categories] = [useOptions({ endpoint: "/academics/sessions" }), useOptions({ endpoint: "/academics/classes" }), useOptions({ endpoint: "/fee-setup/categories" })];
   const { control, handleSubmit, setError, setValue, formState } = useForm<StructureForm>({
-    resolver: zodResolver(structureSchema) as Resolver<StructureForm>,
+    mode: "onTouched", resolver: zodResolver(structureSchema) as Resolver<StructureForm>,
     defaultValues: record ? { ...record, items: record.items.map(({ categoryId, amount }) => ({ categoryId, amount })), installments: record.installments.map(({ name, dueOn, amount }) => ({ name, dueOn, amount })) }
       : { sessionId: "", classId: "", name: "Annual fees", isActive: true, items: [{ categoryId: "", amount: "" }], installments: [{ name: "Term 1", dueOn: "", amount: "" }] },
   });
@@ -62,7 +62,7 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
   });
   const listError = (key: "items" | "installments") => { const e = formState.errors[key]; const message = e?.root?.message ?? e?.message; return message && <p role="alert" className="text-xs text-destructive">{message}</p>; };
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="flex min-h-0 flex-1 flex-col">
+    <FormLimits schema={structureSchema}><form onSubmit={(e) => void submit(e)} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 space-y-5 overflow-y-auto p-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField control={control} name="sessionId" label="Session" required options={sessions.data ?? []} />
@@ -74,7 +74,7 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
           {items.fields.map((f, i) => (
             <div key={f.id} className="flex items-start gap-2">
               <SelectField control={control} name={`items.${i}.categoryId`} label="Category" required className="flex-1" options={categories.data ?? []} placeholder={categories.data?.length === 0 ? "Add a category first" : "Select"} />
-              <TextField control={control} name={`items.${i}.amount`} label="Amount" className="w-32" inputMode="decimal" />
+              <TextField control={control} name={`items.${i}.amount`} label="Amount" required className="w-36" />
               <Button type="button" variant="ghost" size="icon" className="mt-5.5" aria-label={`Remove fee ${i + 1}`} disabled={items.fields.length === 1} onClick={() => items.remove(i)}><Trash2 /></Button>
             </div>
           ))}
@@ -85,9 +85,9 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
           <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Installments</h3><span className={due === fees ? "text-sm tabular-nums" : "text-sm text-warning tabular-nums"}>{due === fees ? money(due) : `${money(Math.abs(fees - due))} ${due < fees ? "left to assign" : "too much"}`}</span></div>
           {installments.fields.map((f, i) => (
             <div key={f.id} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
-              <TextField control={control} name={`installments.${i}.name`} label="Name" className="min-w-28 flex-1" />
-              <TextField control={control} name={`installments.${i}.dueOn`} label="Due on" type="date" className="w-36" />
-              <TextField control={control} name={`installments.${i}.amount`} label="Amount" className="w-28" inputMode="decimal" />
+              <TextField control={control} name={`installments.${i}.name`} label="Name" required className="min-w-28 flex-1" />
+              <TextField control={control} name={`installments.${i}.dueOn`} label="Due on" required className="w-36" />
+              <TextField control={control} name={`installments.${i}.amount`} label="Amount" required className="w-32" />
               <Button type="button" variant="ghost" size="icon" className="mt-5.5" aria-label={`Remove installment ${i + 1}`} disabled={installments.fields.length === 1} onClick={() => installments.remove(i)}><Trash2 /></Button>
             </div>
           ))}
@@ -100,7 +100,7 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
         <SwitchField control={control} name="isActive" label="Active" hint="Only active structures can be used for new invoices." />
       </div>
       <SheetFooter className="flex-row justify-end border-t"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><LoadingButton type="submit" loading={formState.isSubmitting}>{record ? "Save changes" : "Add fee structure"}</LoadingButton></SheetFooter>
-    </form>
+    </form></FormLimits>
   );
 }
 function StructureSheet({ id, onClose }: { id: string; onClose: () => void }) {

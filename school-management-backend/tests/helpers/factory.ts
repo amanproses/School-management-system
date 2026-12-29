@@ -13,7 +13,7 @@ export const unique = (prefix: string) => `${prefix}${process.pid}${++counter}`;
 
 export async function makeSchool(name = 'Test School') {
   const code = unique('S');
-  const school = await School.create({ name: `${name} ${code}`, code, email: `${code}@school.test`, phone: '+91 9000000000', onboardingCompletedAt: new Date() });
+  const school = await School.create({ name: `${name} ${code}`, code, email: `${code}@school.test`, phone: '+91 9000000000', onboardingCompletedAt: new Date(), timezone: 'UTC' });
   return { school, id: school.id, roles: await provisionSchoolRoles(school.id) };
 }
 export type TestSchool = Awaited<ReturnType<typeof makeSchool>>;

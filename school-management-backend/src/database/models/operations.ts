@@ -12,7 +12,7 @@ export const DRIVER_STATUS = ['active', 'inactive'] as const;
 export const TRANSPORT_STATUS = ['active', 'ended'] as const;
 export const ANNOUNCEMENT_CATEGORY = ['general', 'academic', 'event', 'holiday', 'urgent'] as const;
 export const ANNOUNCEMENT_STATUS = ['draft', 'published', 'archived'] as const;
-export const TARGET_TYPE = ['role', 'class', 'section'] as const;
+export const TARGET_TYPE = ['role', 'class', 'section', 'user'] as const;
 
 export const BookCategory = defineModel('BookCategory', 'book_categories', {
   name: c.str(80), description: c.opt(c.str(255)),
@@ -74,7 +74,7 @@ export const Announcement = defineModel('Announcement', 'announcements', {
   category: c.oneOf(ANNOUNCEMENT_CATEGORY, 'general'),
   targetAll: c.bool(true),
   publishedAt: c.opt(c.at()), expiresOn: c.opt(c.date()),
-  status: c.oneOf(ANNOUNCEMENT_STATUS, 'draft'),
+  status: c.oneOf(ANNOUNCEMENT_STATUS, 'draft'), sendEmail: c.bool(false),
   createdBy: c.ref(),
 }, required);
 

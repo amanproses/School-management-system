@@ -9,7 +9,7 @@ import { CommonDataGrid } from "@/components/data-grid/common-data-grid";
 import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { FormSkeleton, LoadingButton } from "@/components/feedback/loaders";
 import { ErrorState, StatusBadge } from "@/components/feedback/states";
-import { SelectField, showFormError, TextField } from "@/components/forms/fields";
+import { FormLimits, SelectField, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -37,13 +37,13 @@ function ApproveForm({ app, onClose, onReject }: { app: Application; onClose: ()
     } catch (e) { showFormError(e, setError, ["code", "planId"]); }
   });
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate>
+    <FormLimits schema={approveSchema}><form onSubmit={(e) => void submit(e)} noValidate>
       <div className="space-y-4 p-4">
         {app.adminEmailInUse && <p role="alert" className="rounded-md border border-warning/25 bg-warning/8 px-3 py-2 text-sm text-warning">{app.adminEmail} already has an account, so approval will fail. Ask the school to apply with another administrator email.</p>}
         <TextField control={control} name="code" label="School code" required hint="Short and unique. It cannot be changed later." /><SelectField control={control} name="planId" label="Plan" required options={plans.data ?? []} />
       </div>
       <SheetFooter className="flex-row justify-end border-t"><Button type="button" variant="outline" onClick={onReject}>Reject instead</Button><LoadingButton type="submit" loading={formState.isSubmitting} disabled={app.adminEmailInUse}>Approve school</LoadingButton></SheetFooter>
-    </form>
+    </form></FormLimits>
   );
 }
 function RejectForm({ app, onClose, onBack }: { app: Application; onClose: () => void; onBack: () => void }) {
@@ -53,10 +53,10 @@ function RejectForm({ app, onClose, onBack }: { app: Application; onClose: () =>
     try { await api.post(`/platform/registrations/${app.id}/reject`, v); toast.success("Application rejected"); await done(); } catch (e) { showFormError(e, setError, ["reason"]); }
   });
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate>
+    <FormLimits schema={rejectSchema}><form onSubmit={(e) => void submit(e)} noValidate>
       <div className="p-4"><TextField control={control} name="reason" label="Reason" required multiline hint="This text is emailed to the applicant." /></div>
       <SheetFooter className="flex-row justify-end border-t"><Button type="button" variant="outline" onClick={onBack}>Back</Button><LoadingButton type="submit" variant="destructive" loading={formState.isSubmitting}>Reject application</LoadingButton></SheetFooter>
-    </form>
+    </form></FormLimits>
   );
 }
 function ApplicationSheet({ id, onClose }: { id: string; onClose: () => void }) {

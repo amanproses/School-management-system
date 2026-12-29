@@ -2,14 +2,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useForm, type FieldPath, type FieldValues, type UseFormSetError } from "react-hook-form";
+import { useForm, useWatch, type FieldPath, type FieldValues, type UseFormSetError } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { CommonDataGrid } from "@/components/data-grid/common-data-grid";
 import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { FormSkeleton, LoadingButton } from "@/components/feedback/loaders";
 import { ErrorState, StatusBadge } from "@/components/feedback/states";
-import { SelectField, showFormError, TextField } from "@/components/forms/fields";
+import { FormLimits, SelectField, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useOptions } from "@/components/forms/record-form";
@@ -37,13 +37,14 @@ function SubscriptionForm({ school }: { school: SchoolDetail }) {
   const save = useSave(school.id);
   const plans = useOptions({ endpoint: "/platform/plans" });
   const s = school.subscription;
-  const { control, handleSubmit, setError, formState } = useForm<z.infer<typeof subscriptionSchema>>({ resolver: zodResolver(subscriptionSchema), defaultValues: { planId: s?.planId ?? "", status: s?.status ?? "active", startsOn: s?.startsOn ?? "", endsOn: s?.endsOn ?? "" } });
+  const { control, handleSubmit, setError, formState } = useForm<z.infer<typeof subscriptionSchema>>({ mode: "onTouched", resolver: zodResolver(subscriptionSchema), defaultValues: { planId: s?.planId ?? "", status: s?.status ?? "active", startsOn: s?.startsOn ?? "", endsOn: s?.endsOn ?? "" } });
+  const startsOn = useWatch({ control, name: "startsOn" });
   return (
-    <form className="space-y-4 p-4" noValidate onSubmit={(e) => void handleSubmit((v) => save("subscription", v, "Subscription saved", setError, ["planId", "status", "startsOn", "endsOn"]))(e)}>
+    <FormLimits schema={subscriptionSchema}><form className="space-y-4 p-4" noValidate onSubmit={(e) => void handleSubmit((v) => save("subscription", v, "Subscription saved", setError, ["planId", "status", "startsOn", "endsOn"]))(e)}>
       <h3 className="text-sm font-semibold">Subscription</h3>
-      <div className="grid gap-4 sm:grid-cols-2"><SelectField control={control} name="planId" label="Plan" required options={plans.data ?? []} /><SelectField control={control} name="status" label="Status" required options={statuses} /><TextField control={control} name="startsOn" label="Starts on" type="date" /><TextField control={control} name="endsOn" label="Ends on" type="date" /></div>
+      <div className="grid gap-4 sm:grid-cols-2"><SelectField control={control} name="planId" label="Plan" required options={plans.data ?? []} /><SelectField control={control} name="status" label="Status" required options={statuses} /><TextField control={control} name="startsOn" label="Starts on" required /><TextField control={control} name="endsOn" label="Ends on" required limits={startsOn ? { min: startsOn } : undefined} /></div>
       <LoadingButton type="submit" size="sm" loading={formState.isSubmitting}>Save subscription</LoadingButton>
-    </form>
+    </form></FormLimits>
   );
 }
 function StatusForm({ school }: { school: SchoolDetail }) {
@@ -51,12 +52,12 @@ function StatusForm({ school }: { school: SchoolDetail }) {
   const suspending = school.status === "active";
   const { control, handleSubmit, setError, formState } = useForm<z.infer<typeof statusSchema>>({ resolver: zodResolver(suspending ? statusSchema.refine((v) => v.reason.length >= 5, { path: ["reason"], message: "Give a reason for suspending the school" }) : statusSchema), defaultValues: { reason: "" } });
   return (
-    <form className="space-y-3 border-t p-4" noValidate onSubmit={(e) => void handleSubmit((v) => save("status", { status: suspending ? "suspended" : "active", reason: v.reason || undefined }, suspending ? "School suspended" : "School activated", setError, ["reason"]))(e)}>
+    <FormLimits schema={statusSchema}><form className="space-y-3 border-t p-4" noValidate onSubmit={(e) => void handleSubmit((v) => save("status", { status: suspending ? "suspended" : "active", reason: v.reason || undefined }, suspending ? "School suspended" : "School activated", setError, ["reason"]))(e)}>
       <h3 className="text-sm font-semibold">{suspending ? "Suspend school" : "Activate school"}</h3>
       <p className="text-sm text-muted-foreground">{suspending ? "Everyone at this school loses access immediately. No data is deleted." : "Everyone at this school can sign in again."}</p>
       <TextField control={control} name="reason" label="Reason" required={suspending} hint="Kept in the audit log" />
       <LoadingButton type="submit" size="sm" variant={suspending ? "destructive" : "default"} loading={formState.isSubmitting}>{suspending ? "Suspend school" : "Activate school"}</LoadingButton>
-    </form>
+    </form></FormLimits>
   );
 }
 function SchoolSheet({ id, onClose }: { id: string; onClose: () => void }) {

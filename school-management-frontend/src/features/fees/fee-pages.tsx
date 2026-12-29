@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { FileStack, Plus } from "lucide-react";
+import { Bus, FileStack, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -13,15 +13,16 @@ import { FormSheet, formSchema } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChildTabs } from "@/features/records/child-tabs";
 import { asOptions, sessionField, studentLookup } from "@/features/records/people-fields";
+import { BillTransportSheet } from "@/features/transport/transport-pages";
+import { localToday } from "@/lib/format";
 import { ResourcePage, type Resource } from "@/features/resources/resource-page";
 import { amountText, choice, optionalText, requiredDate, requiredText } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { InvoiceSheet, PaymentSheet } from "./sheets";
 import { invoiceStatuses, methods, useFeeRefresh } from "./shared";
-import { StudentAccount } from "./student-account";
+import { FamilyFees, StudentAccount } from "./student-account";
 
 export function CollectPage() {
   const { control } = useForm({ defaultValues: { studentId: "" } });
@@ -50,13 +51,14 @@ export function InvoicesPage() {
     ],
   }), []);
   const close = () => setOpen(undefined);
-  if (user.userType !== "staff") return <><PageHeader title="Fees" description="What is due and what was paid" /><ChildTabs>{(s) => <StudentAccount studentId={s.id} title={s.fullName} />}</ChildTabs></>;
+  if (user.userType !== "staff") return <><PageHeader title="Fees" description="See what is due, pay online and download receipts" /><FamilyFees /></>;
   return (
     <>
-      <PageHeader title="Fees and invoices" description="Every amount billed to students" actions={can("fee.create") && <><Button size="sm" variant="outline" onClick={() => setOpen("charge")}><Plus /> Add charge</Button><Button size="sm" onClick={() => setOpen("generate")}><FileStack /> Create invoices</Button></>} />
+      <PageHeader title="Fees and invoices" description="Every amount billed to students" actions={can("fee.create") && <><Button size="sm" variant="outline" onClick={() => setOpen("transport")}><Bus /> Bill transport</Button><Button size="sm" variant="outline" onClick={() => setOpen("charge")}><Plus /> Add charge</Button><Button size="sm" onClick={() => setOpen("generate")}><FileStack /> Create invoices</Button></>} />
       <CommonDataGrid config={config} />
       {open === "generate" ? <FormSheet title="Create invoices" description="Creates one invoice for each student and installment. Students who already have them are skipped." groups={[{ fields: [{ name: "structureId", label: "Fee structure", required: true, source: { endpoint: "/fee-setup/structures", label: (r) => `${String(r.className)}, ${String(r.name)} (${String(r.sessionName)})` } }] }]} schema={generateSchema} submitLabel="Create invoices" onClose={close} onSubmit={async (v) => { const { created, skipped } = await api.post<{ created: number; skipped: number }>("/fees/invoices/generate", v); if (created) toast.success(`${created} invoices created${skipped ? `, ${skipped} already there` : ""}`); else toast.info("Every student already has these invoices"); await refresh(); }} />
-        : open === "charge" ? <FormSheet title="Add charge" description="A single invoice for one student, for example for a trip." groups={[{ fields: [{ name: "studentId", label: "Student", lookup: studentLookup, required: true }, { name: "title", label: "For", required: true }, { name: "categoryId", label: "Fee category", required: true, source: { endpoint: "/fee-setup/categories" } }, { name: "amount", label: "Amount", required: true }, { name: "dueOn", label: "Due", kind: "date", required: true }] }]} schema={chargeSchema} submitLabel="Add charge" onClose={close} onSubmit={async ({ categoryId, amount, ...v }) => { await api.post("/fees/invoices", { ...v, items: [{ categoryId, amount }] }); toast.success("Charge added"); await refresh(); }} />
+        : open === "charge" ? <FormSheet title="Add charge" description="A single invoice for one student, for example for a trip." groups={[{ fields: [{ name: "studentId", label: "Student", lookup: studentLookup, required: true }, { name: "title", label: "For", required: true }, { name: "categoryId", label: "Fee category", required: true, source: { endpoint: "/fee-setup/categories" } }, { name: "amount", label: "Amount", required: true }, { name: "dueOn", label: "Due", kind: "date", required: true, min: localToday }] }]} schema={chargeSchema} submitLabel="Add charge" onClose={close} onSubmit={async ({ categoryId, amount, ...v }) => { await api.post("/fees/invoices", { ...v, items: [{ categoryId, amount }] }); toast.success("Charge added"); await refresh(); }} />
+          : open === "transport" ? <BillTransportSheet onClose={close} />
           : open && <InvoiceSheet id={open} onClose={close} />}
     </>
   );
@@ -78,7 +80,7 @@ const kinds = [{ value: "percent", label: "Percentage" }, { value: "amount", lab
 const discounts: Resource<GridRow> = {
   key: "fee-discounts", title: "Discounts", singular: "Discount", description: "Taken off every invoice created for the student from now on", endpoint: "/fees/discounts", manage: "fee.discount", defaultSort: "fullName:asc", emptyHint: "For example 10% for brothers and sisters.",
   columns: [{ key: "fullName", header: "Student", type: "text", width: 210, pinned: "start" }, { key: "name", header: "Discount", type: "text", width: 180 }, { key: "value", header: "Value", type: "number", width: 110, render: (r) => (r.kind === "percent" ? `${Number(r.value)}%` : String(r.value)) }, { key: "kind", header: "Kind", type: "enum", width: 190, options: kinds }, { key: "sessionName", header: "Session", type: "text", width: 110 }, { key: "isActive", header: "Status", type: "boolean", width: 110, render: (r) => <StatusBadge status={r.isActive ? "active" : "inactive"} /> }, { key: "reason", header: "Reason", type: "text", width: 220, hidden: true }],
-  fields: [{ name: "studentId", label: "Student", lookup: studentLookup, chosenFrom: "fullName", required: true, createOnly: true }, { ...sessionField, createOnly: true }, { name: "name", label: "Name", required: true }, { name: "kind", label: "Kind", kind: "select", options: kinds, required: true }, { name: "value", label: "Value", required: true, hint: "10 for 10%, or an amount such as 500.00" }, { name: "reason", label: "Reason" }, { name: "isActive", label: "Active", kind: "switch" }],
-  schema: formSchema(z.object({ studentId: choice("a student"), sessionId: choice("a session"), name: requiredText("a name"), kind: choice("a kind"), value: amountText, reason: optionalText(500), isActive: z.boolean() }).refine((v) => v.kind !== "percent" || Number(v.value) <= 100, { path: ["value"], message: "Not more than 100" })), defaults: { kind: "percent", isActive: true },
+  fields: [{ name: "studentId", label: "Student", lookup: studentLookup, chosenFrom: "fullName", required: true, createOnly: true }, { ...sessionField, createOnly: true }, { name: "name", label: "Name", required: true }, { name: "kind", label: "Kind", kind: "select", options: kinds, required: true }, { name: "value", label: "Value", required: true, max: (v) => (v.kind === "percent" ? 100 : 99_999_999.99), hint: "10 for 10%, or an amount such as 500.00" }, { name: "reason", label: "Reason" }, { name: "isActive", label: "Active", kind: "switch" }],
+  schema: formSchema(z.object({ studentId: choice("a student"), sessionId: choice("a session"), name: requiredText("a name"), kind: choice("a kind"), value: z.string("Enter a value").trim().regex(/^\d{1,8}(\.\d{1,2})?$/, "Enter a number such as 10 or 500.00").refine((v) => Number(v) > 0, "Must be more than zero").meta({ input: "number", min: 0.01 }), reason: optionalText(500), isActive: z.boolean() }).refine((v) => v.kind !== "percent" || Number(v.value) <= 100, { path: ["value"], message: "Not more than 100" })), defaults: { kind: "percent", isActive: true },
 };
 export const DiscountsPage = () => <ResourcePage resource={discounts} />;

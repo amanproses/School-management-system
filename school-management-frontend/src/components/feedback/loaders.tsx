@@ -9,12 +9,31 @@ import { cn } from "@/lib/utils";
 /** First load of the application only. */
 export function AppLoader() {
   return (
-    <div role="status" aria-label="Loading" className="flex min-h-dvh flex-col items-center justify-center gap-4">
-      <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25 }} className="flex size-11 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <GraduationCap className="size-5" />
-      </motion.div>
-      <div className="h-0.5 w-32 overflow-hidden rounded-full bg-border">
-        <motion.div className="h-full w-1/3 rounded-full bg-primary" animate={{ x: ["-100%", "300%"] }} transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }} />
+    <div role="status" aria-label="Loading" className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-background">
+      <div className="relative flex items-center justify-center">
+        <motion.div
+          animate={{ scale: [1, 1.35, 1], opacity: [0.35, 0.08, 0.35] }}
+          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute size-16 rounded-2xl bg-primary"
+        />
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="brand-gradient relative flex size-13 items-center justify-center rounded-2xl text-white shadow-lg shadow-primary/30"
+        >
+          <GraduationCap className="size-6" />
+        </motion.div>
+      </div>
+      <div className="flex flex-col items-center gap-2">
+        <div className="h-1 w-36 overflow-hidden rounded-full bg-border">
+          <motion.div
+            className="shimmer-bar h-full w-1/2 rounded-full"
+            animate={{ x: ["-100%", "220%"] }}
+            transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </div>
+        <span className="text-xs font-medium tracking-wide text-muted-foreground">Loading workspace…</span>
       </div>
     </div>
   );
@@ -32,9 +51,12 @@ export function LoadingButton({ loading, children, disabled, ...props }: Compone
 export function PageSkeleton() {
   return (
     <div role="status" aria-label="Loading page" className="space-y-4">
-      <Skeleton className="h-6 w-48" />
-      <Skeleton className="h-9 w-full" />
-      <Skeleton className="h-80 w-full" />
+      <div className="space-y-2">
+        <Skeleton className="h-7 w-52 rounded-lg" />
+        <Skeleton className="h-4 w-72 rounded-md" />
+      </div>
+      <Skeleton className="h-11 w-full rounded-xl" />
+      <Skeleton className="h-80 w-full rounded-xl" />
     </div>
   );
 }
@@ -43,8 +65,8 @@ export function FormSkeleton({ rows = 4 }: { rows?: number }) {
     <div role="status" aria-label="Loading form" className="space-y-4">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="space-y-2">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-3 w-24 rounded" />
+          <Skeleton className="h-9 w-full rounded-lg" />
         </div>
       ))}
     </div>
@@ -52,16 +74,17 @@ export function FormSkeleton({ rows = 4 }: { rows?: number }) {
 }
 export function DashboardSkeleton() {
   return (
-    <div role="status" aria-label="Loading dashboard" className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-20" />)}</div>
-      <div className="grid gap-3 lg:grid-cols-3"><ChartSkeleton className="lg:col-span-2" /><Skeleton className="h-64" /></div>
+    <div role="status" aria-label="Loading dashboard" className="space-y-5">
+      <Skeleton className="h-36 w-full rounded-2xl" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
+      <div className="grid gap-4 lg:grid-cols-3"><ChartSkeleton className="lg:col-span-2" /><Skeleton className="h-72 rounded-xl" /></div>
     </div>
   );
 }
 export function ChartSkeleton({ className }: { className?: string }) {
   return (
-    <div role="status" aria-label="Loading chart" className={cn("flex h-64 items-end gap-3 rounded-lg border bg-card p-4", className)}>
-      {[45, 70, 55, 85, 60, 75, 50].map((h, i) => <Skeleton key={i} className="flex-1" style={{ height: `${h}%` }} />)}
+    <div role="status" aria-label="Loading chart" className={cn("erp-card flex h-72 items-end gap-3 rounded-xl p-5", className)}>
+      {[45, 70, 55, 85, 60, 75, 50].map((h, i) => <Skeleton key={i} className="flex-1 rounded-t-md" style={{ height: `${h}%` }} />)}
     </div>
   );
 }

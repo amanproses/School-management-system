@@ -7,6 +7,7 @@ import { crudRoutes } from '../../shared/crud.ts';
 import { found, notFound, unprocessable } from '../../shared/errors.ts';
 import type { GridDefinition, GridField } from '../../shared/grid/grid.ts';
 import { createRouter, idParams } from '../../shared/http/router.ts';
+import { dateSchema } from '../../shared/person.ts';
 
 const name = (max: number) => z.string().trim().min(1, 'Enter a name').max(max);
 const code = z.string().trim().min(1, 'Enter a code').max(20).regex(/^[\w-]+$/, 'Use letters, numbers and hyphens').transform((v) => v.toUpperCase());
@@ -24,11 +25,14 @@ const sessionGrid: GridDefinition = {
 };
 crudRoutes(r, {
   path: '/sessions', entity: 'academic_session', grid: sessionGrid, ...access,
-  schema: z.object({ name: name(60), startsOn: z.iso.date(), endsOn: z.iso.date() }),
+  // The transport office assigns buses for a session without seeing the rest of the academic setup.
+  view: ['academic.view', 'transport.manage'],
+  schema: z.object({ name: name(60), startsOn: dateSchema(), endsOn: dateSchema() }),
   check: async (values, current) => {
     const startsOn = values.startsOn ?? (current?.startsOn as string);
     const endsOn = values.endsOn ?? (current?.endsOn as string);
     if (endsOn <= startsOn) throw unprocessable('The session must end after it starts');
+    if (Date.parse(endsOn) - Date.parse(startsOn) > 731 * 86_400_000) throw unprocessable('A session cannot be longer than two years');
     const overlap = await AcademicSession.findOne({ where: { startsOn: { [Op.lte]: endsOn }, endsOn: { [Op.gte]: startsOn }, ...(current ? { id: { [Op.ne]: current.id as string } } : {}) } });
     if (overlap) throw unprocessable(`These dates overlap with ${overlap.name}`);
   },

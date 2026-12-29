@@ -29,6 +29,7 @@ gridRoutes(r, '/invoices', {
 }, { ...view, scope: async (auth) => { await billing.refreshOverdue(); return ownedByStudentScope(auth); } });
 r.post('/invoices', { ...create, body: billing.invoiceSchema, status: 201 }, ({ body }) => billing.createInvoice(body));
 r.post('/invoices/generate', { ...create, body: billing.generateSchema }, ({ body }) => billing.generate(body));
+r.post('/invoices/transport', { ...create, body: billing.transportBillSchema }, ({ body }) => billing.billTransport(body));
 r.get('/invoices/:id', { ...view, params: idParams }, ({ auth, params }) => payments.findInvoice(auth, params.id));
 r.post('/invoices/:id/discount', { access: 'school', permission: 'fee.discount', params: idParams, body: billing.discountSchema }, ({ params, body }) => billing.setDiscount(params.id, body));
 r.post('/invoices/:id/waive', waive, ({ params, body }) => billing.waive(params.id, body));

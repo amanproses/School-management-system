@@ -13,3 +13,9 @@ export const humanize = (value: string) => value.replaceAll("_", " ").replace(/^
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 /** Today where the user is, as a plain calendar date. */
 export const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };
+/** A plain calendar date some days later, or earlier with a negative number. */
+export const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+/** Short money for headline figures and chart axes, such as ₹1.2L. The full amount belongs next to it or in a table. */
+export const shortMoney = (value: string | number, currency = "INR", locale = "en-IN") => new Intl.NumberFormat(locale, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(Number(value));
+/** `2026-12` as `Dec 2026` */
+export const formatMonth = (month: string, locale = "en-IN") => new Intl.DateTimeFormat(locale, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));

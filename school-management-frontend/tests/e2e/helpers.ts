@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -22,7 +22,7 @@ export { expect };
 export async function signInAs(page: Page, email: string, password = PASSWORD) {
   await page.goto("/login");
   await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: /^Welcome/ })).toBeVisible();
 }
@@ -60,4 +60,14 @@ export async function lookup(page: Page, label: string, text: string) {
   await page.getByRole("combobox", { name: label }).click();
   await page.getByPlaceholder("Type to search").fill(text);
   await page.getByRole("option", { name: text }).first().click();
+}
+/** An action of the first row in view. Common ones are icons in the row, the others are in its menu. */
+export async function rowAction(scope: Page | Locator, name: string | RegExp) {
+  const page = "page" in scope ? scope.page() : scope;
+  const inline = scope.getByRole("button", { name, exact: true });
+  const menu = scope.getByRole("button", { name: "Row actions" });
+  await expect(inline.or(menu).first()).toBeVisible();
+  if (await inline.count()) return inline.first().click();
+  await menu.first().click();
+  await page.getByRole("menuitem", { name }).click();
 }

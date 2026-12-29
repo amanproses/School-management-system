@@ -10,7 +10,7 @@ import { FormSheet, formSchema } from "@/components/forms/record-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Facts } from "@/features/records/panels";
-import { amountText, optionalText, requiredDate, requiredText, toPaise } from "@/features/resources/schemas";
+import { amountOrZero, amountText, optionalText, reasonText, requiredDate, toPaise } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
 import { formatDate, humanize, localToday } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -18,8 +18,8 @@ import { methods, receiptUrl, useFeeRefresh, useMoney, type Invoice, type Paymen
 
 interface InvoiceDetail extends Invoice { discountReason: string | null; closedReason: string | null; student: { fullName: string; admissionNumber: string }; class: { name: string }; session: { name: string }; items: { id: string; description: string; amount: string }[]; allocations: { id: string; amount: string; refunded: string; payment: { id: string; receiptNumber: string; paidOn: string; method: string } }[] }
 interface PaymentDetail extends Payment { student: { fullName: string; admissionNumber: string }; receiver: { name: string } | null; allocations: { id: string; amount: string; invoice: { invoiceNumber: string; title: string } }[]; refunds: { id: string; amount: string; reason: string; status: string; createdAt: string }[] }
-const reasonSchema = formSchema(z.object({ reason: requiredText("a reason", 500).min(3, "Give a reason") }));
-const discountSchema = formSchema(z.object({ amount: z.union([z.literal("0"), amountText]), reason: requiredText("a reason", 500).min(3, "Give a reason") }));
+const reasonSchema = formSchema(z.object({ reason: reasonText }));
+const discountSchema = formSchema(z.object({ amount: amountOrZero, reason: reasonText }));
 const reasonField = { name: "reason", label: "Reason", kind: "multiline", required: true } as const;
 const Lines = ({ rows }: { rows: { key: string; label: React.ReactNode; value: string; strong?: boolean }[] }) => <ul className="px-4 text-sm">{rows.map((r) => <li key={r.key} className={r.strong ? "flex justify-between gap-4 border-t py-2 font-semibold" : "flex justify-between gap-4 py-1.5"}><span className="min-w-0">{r.label}</span><span className="tabular-nums">{r.value}</span></li>)}</ul>;
 
@@ -47,7 +47,7 @@ export function InvoiceSheet({ id, onClose }: { id: string; onClose: () => void 
           )}
         </SheetContent>
       </Sheet>
-      {v && open === "discount" && <FormSheet title="Change discount" description={`${v.invoiceNumber}, ${money(v.subtotal)} before discount`} groups={[{ fields: [{ name: "amount", label: "Discount amount", required: true, hint: "Replaces the present discount. Enter 0 to remove it." }, reasonField] }]} schema={discountSchema} defaults={{ amount: Number(v.discount) ? v.discount : "" }} submitLabel="Save discount" onClose={close} onSubmit={(b) => act("discount", b, "Discount saved")} />}
+      {v && open === "discount" && <FormSheet title="Change discount" description={`${v.invoiceNumber}, ${money(v.subtotal)} before discount`} groups={[{ fields: [{ name: "amount", label: "Discount amount", required: true, max: Number(v.subtotal), hint: "Replaces the present discount. Enter 0 to remove it." }, reasonField] }]} schema={discountSchema} defaults={{ amount: Number(v.discount) ? v.discount : "" }} submitLabel="Save discount" onClose={close} onSubmit={(b) => act("discount", b, "Discount saved")} />}
       {v && open === "waive" && <FormSheet destructive title="Waive balance" description={`${money(v.balance)} will no longer be owed on ${v.invoiceNumber}.`} groups={[{ fields: [reasonField] }]} schema={reasonSchema} submitLabel="Waive balance" onClose={close} onSubmit={(b) => act("waive", b, "Balance waived")} />}
       {v && open === "cancel" && <FormSheet destructive title="Cancel invoice" description={`${v.invoiceNumber} stays on record as cancelled.`} groups={[{ fields: [reasonField] }]} schema={reasonSchema} submitLabel="Cancel invoice" onClose={close} onSubmit={(b) => act("cancel", b, "Invoice cancelled")} />}
     </>
@@ -60,7 +60,7 @@ export function PaymentSheet({ id, onClose }: { id: string; onClose: () => void 
   const [key, setKey] = useState<string>();
   const { data: p, error, refetch } = useQuery({ queryKey: ["payment", id], queryFn: () => api.get<PaymentDetail>(`/fees/payments/${id}`), staleTime: 0 });
   const left = p ? toPaise(p.amount) - toPaise(p.refunded) : 0;
-  const schema = useMemo(() => formSchema(z.object({ amount: amountText.refine((a) => toPaise(a) <= left, "More than can be refunded"), reason: requiredText("a reason", 500).min(3, "Give a reason"), reference: optionalText(100) })), [left]);
+  const schema = useMemo(() => formSchema(z.object({ amount: amountText.refine((a) => toPaise(a) <= left, "More than can be refunded"), reason: reasonText, reference: optionalText(100) })), [left]);
   const check = async (refundId: string) => { const { status } = await api.post<{ status: string }>(`/fees/refunds/${refundId}/check`); toast.info(status === "pending" ? "Razorpay has not finished this refund yet" : `Refund ${status}`); await refresh(); };
   return (
     <>
@@ -77,7 +77,7 @@ export function PaymentSheet({ id, onClose }: { id: string; onClose: () => void 
           )}
         </SheetContent>
       </Sheet>
-      {p && key && <FormSheet destructive title="Refund payment" description={`${p.receiptNumber}. ${p.method === "razorpay" ? "Razorpay returns the money to the payer." : "Record this after you have returned the money."} The invoices are owed again unless you waive them.`} groups={[{ fields: [{ name: "amount", label: "Amount", required: true }, { name: "reference", label: "Reference", hint: "Transaction or voucher number" }, reasonField] }]} schema={schema} defaults={{ amount: (left / 100).toFixed(2) }} submitLabel="Refund" onClose={() => setKey(undefined)}
+      {p && key && <FormSheet destructive title="Refund payment" description={`${p.receiptNumber}. ${p.method === "razorpay" ? "Razorpay returns the money to the payer." : "Record this after you have returned the money."} The invoices are owed again unless you waive them.`} groups={[{ fields: [{ name: "amount", label: "Amount", required: true, max: left / 100 }, { name: "reference", label: "Reference", hint: "Transaction or voucher number" }, reasonField] }]} schema={schema} defaults={{ amount: (left / 100).toFixed(2) }} submitLabel="Refund" onClose={() => setKey(undefined)}
         onSubmit={async (b) => { const { status } = await api.post<{ status: string }>(`/fees/payments/${id}/refund`, b, { "Idempotency-Key": key }); toast.success(status === "pending" ? "Refund sent. Razorpay is still working on it." : "Refund recorded"); await refresh(); }} />}
     </>
   );
@@ -88,8 +88,8 @@ export function CollectSheet({ studentId, name, invoices, onClose }: { studentId
   // One key for the life of this form, so a double click or a retry after a lost answer is counted once.
   const [key] = useState(() => crypto.randomUUID());
   const owed = invoices.reduce((n, i) => n + toPaise(i.balance), 0);
-  const schema = useMemo(() => formSchema(z.object({ amount: amountText.refine((a) => toPaise(a) <= owed, "More than is owed"), method: z.string().min(1, "Choose a method"), paidOn: requiredDate.refine((d) => d <= localToday(), "Must not be in the future"), reference: optionalText(100), note: optionalText(255) }).refine((v) => v.method === "cash" || v.reference, { path: ["reference"], message: "Enter the cheque or transaction number" })), [owed]);
-  return <FormSheet title="Collect payment" description={`${name}. ${money(owed / 100)} owed on ${invoices.length} invoice${invoices.length === 1 ? "" : "s"}. The oldest is paid first.`} groups={[{ fields: [{ name: "amount", label: "Amount", required: true }, { name: "method", label: "Method", kind: "select", options: methods.filter((m) => m.value !== "razorpay"), required: true }, { name: "reference", label: "Cheque or transaction number", required: true, showIf: (v) => v.method !== "cash" }, { name: "paidOn", label: "Date", kind: "date", required: true }, { name: "note", label: "Note" }] }]} schema={schema} defaults={{ amount: (owed / 100).toFixed(2), method: "cash", paidOn: localToday() }} submitLabel="Collect payment" onClose={onClose}
+  const schema = useMemo(() => formSchema(z.object({ amount: amountText.refine((a) => toPaise(a) <= owed, "More than is owed"), method: z.string().min(1, "Choose a method"), paidOn: requiredDate, reference: optionalText(100), note: optionalText(255) }).refine((v) => v.method === "cash" || v.reference, { path: ["reference"], message: "Enter the cheque or transaction number" })), [owed]);
+  return <FormSheet title="Collect payment" description={`${name}. ${money(owed / 100)} owed on ${invoices.length} invoice${invoices.length === 1 ? "" : "s"}. The oldest is paid first.`} groups={[{ fields: [{ name: "amount", label: "Amount", required: true, max: owed / 100 }, { name: "method", label: "Method", kind: "select", options: methods.filter((m) => m.value !== "razorpay"), required: true }, { name: "reference", label: "Cheque or transaction number", required: true, showIf: (v) => v.method !== "cash" }, { name: "paidOn", label: "Date", kind: "date", required: true, max: localToday }, { name: "note", label: "Note" }] }]} schema={schema} defaults={{ amount: (owed / 100).toFixed(2), method: "cash", paidOn: localToday() }} submitLabel="Collect payment" onClose={onClose}
     onSubmit={async (v) => {
       const res = await api.post<{ id: string; receiptNumber: string }>("/fees/payments", { ...v, studentId, invoiceIds: invoices.map((i) => i.id) }, { "Idempotency-Key": key });
       toast.success(`Receipt ${res.receiptNumber} created`, { action: { label: "Open receipt", onClick: () => window.open(receiptUrl(res.id), "_blank", "noopener") } });

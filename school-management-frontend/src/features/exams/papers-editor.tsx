@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { FormSkeleton, LoadingButton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState } from "@/components/feedback/states";
+import { nativeProps } from "@/components/forms/fields";
 import { useOptions } from "@/components/forms/record-form";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,10 +13,21 @@ import { Input } from "@/components/ui/input";
 import { Panel } from "@/features/records/panels";
 import { Pick } from "@/components/forms/pick";
 import { api, messageOf } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 
 export interface Paper { id: string; classId: string; subjectId: string; date: string; startsAt: string; endsAt: string; roomId: string | null; maxMarks: string; passMarks: string; subject: { name: string }; room: { name: string } | null }
 interface Row { on: boolean; date: string; startsAt: string; endsAt: string; roomId: string; maxMarks: string; passMarks: string }
 const nextDay = (date: string) => { const d = new Date(`${date}T00:00:00Z`); do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() === 0); return d.toISOString().slice(0, 10); };
+const isMark = (v: string) => /^\d{1,4}(\.\d{1,2})?$/.test(v);
+/** The same rules as the API, with the subject named, because one message serves the whole list. */
+export function paperProblem(r: { name: string; date: string; startsAt: string; endsAt: string; maxMarks: string; passMarks: string }, exam: { startsOn: string; endsOn: string }) {
+  if (!r.date || !r.startsAt || !r.endsAt || !r.maxMarks || !r.passMarks) return `Fill in the date, times and marks for ${r.name}`;
+  if (r.date < exam.startsOn || r.date > exam.endsOn) return `${r.name}: choose a date from ${formatDate(exam.startsOn)} to ${formatDate(exam.endsOn)}`;
+  if (r.endsAt <= r.startsAt) return `${r.name}: the end must be after the start`;
+  if (!isMark(r.maxMarks) || Number(r.maxMarks) <= 0) return `${r.name}: enter a maximum from 0.01 to 9999.99`;
+  if (!isMark(r.passMarks) || Number(r.passMarks) > Number(r.maxMarks)) return `${r.name}: marks to pass must be from 0 to ${Number(r.maxMarks)}`;
+  return undefined;
+}
 const plain = (v: string) => String(Number(v));
 
 /** Papers of one class. Each subject of the class is one row. */
@@ -44,8 +56,8 @@ export function PapersEditor({ exam, classId, className, papers, onClose, onSave
     setChanges(next);
   };
   const save = async () => {
-    const gap = on.find((r) => !r.date || !r.startsAt || !r.endsAt || !r.maxMarks || !r.passMarks);
-    if (gap) { setProblem(`Fill in the date, times and marks for ${gap.name}`); return; }
+    const wrong = on.map((r) => paperProblem(r, exam)).find(Boolean);
+    if (wrong) { setProblem(wrong); return; }
     setBusy(true);
     setProblem(undefined);
     try {
@@ -55,13 +67,13 @@ export function PapersEditor({ exam, classId, className, papers, onClose, onSave
       onClose();
     } catch (e) { setProblem(messageOf(e)); } finally { setBusy(false); }
   };
-  const field = (r: (typeof list)[number], key: "date" | "startsAt" | "endsAt" | "maxMarks" | "passMarks", label: string, type: string, disabled = false) => <label className="space-y-1 text-xs font-medium text-secondary-foreground"><span>{label}</span><Input type={type} aria-label={`${label}, ${r.name}`} value={r[key]} disabled={disabled} min={key === "date" ? exam.startsOn : undefined} max={key === "date" ? exam.endsOn : undefined} inputMode={type === "text" ? "decimal" : undefined} onChange={(e) => set(r.subjectId, { [key]: e.target.value })} /></label>;
+  const field = (r: (typeof list)[number], key: "date" | "startsAt" | "endsAt" | "maxMarks" | "passMarks", label: string, disabled = false) => <label className="space-y-1 text-xs font-medium text-secondary-foreground"><span>{label}</span><Input {...nativeProps(key === "date" ? { input: "date", min: exam.startsOn, max: exam.endsOn } : key === "maxMarks" ? { input: "number", min: 0.01, max: 9999.99 } : key === "passMarks" ? { input: "number", min: 0, max: Number(r.maxMarks) || undefined } : { input: "time", min: key === "endsAt" ? r.startsAt : undefined })} aria-label={`${label}, ${r.name}`} value={r[key]} disabled={disabled} onChange={(e) => set(r.subjectId, { [key]: e.target.value })} /></label>;
   return (
     <Panel title={`Papers for ${className}`} actions={on.length > 1 && <Button size="sm" variant="outline" onClick={spread}><CalendarRange /> One paper a day</Button>}>
       {list.length === 0 ? <EmptyState title="This class has no subjects" description="Add subjects to the class first." className="py-8" /> : <ul className="divide-y">{list.map((r) => (
         <li key={r.subjectId} className="space-y-2 px-4 py-3">
           <label className="flex w-fit items-center gap-2 text-sm font-medium"><Checkbox checked={r.on} disabled={fixed} onCheckedChange={(v) => set(r.subjectId, { on: Boolean(v) })} />{r.name}</label>
-          {r.on && <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{field(r, "date", "Date", "date")}{field(r, "startsAt", "Starts", "time")}{field(r, "endsAt", "Ends", "time")}{field(r, "maxMarks", "Maximum", "text", fixed)}{field(r, "passMarks", "To pass", "text", fixed)}<div className="space-y-1 text-xs font-medium text-secondary-foreground"><span>Room</span><Pick hideLabel label={`Room, ${r.name}`} value={r.roomId || "none"} options={[{ value: "none", label: "None" }, ...(rooms.data ?? [])]} onChange={(v) => set(r.subjectId, { roomId: v === "none" ? "" : v })} /></div></div>}
+          {r.on && <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{field(r, "date", "Date")}{field(r, "startsAt", "Starts")}{field(r, "endsAt", "Ends")}{field(r, "maxMarks", "Maximum", fixed)}{field(r, "passMarks", "To pass", fixed)}<div className="space-y-1 text-xs font-medium text-secondary-foreground"><span>Room</span><Pick hideLabel label={`Room, ${r.name}`} value={r.roomId || "none"} options={[{ value: "none", label: "None" }, ...(rooms.data ?? [])]} onChange={(v) => set(r.subjectId, { roomId: v === "none" ? "" : v })} /></div></div>}
         </li>))}</ul>}
       {problem && <p role="alert" className="border-t px-4 py-2 text-sm text-destructive">{problem}</p>}
       <div className="flex justify-end gap-2 border-t px-4 py-3"><Button size="sm" variant="outline" onClick={onClose}>Cancel</Button><LoadingButton size="sm" loading={busy} disabled={!list.length} onClick={() => void save()}>Save papers</LoadingButton></div>

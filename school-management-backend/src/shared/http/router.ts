@@ -67,18 +67,20 @@ export function createRouter(prefix: string) {
       const handle = async (req: Request, res: Response) => {
         verifyOrigin(req);
         let auth: AuthContext | undefined;
+        let timezone: string | undefined;
         if (options.access !== 'public') {
           auth = await authenticateUser(req);
           verifyCsrf(req, auth);
-          if (options.access === 'school' || options.access === 'school-member') await verifyTenant(auth);
+          if (options.access === 'school' || options.access === 'school-member') ({ timezone } = await verifyTenant(auth, options.access === 'school' && req.method !== 'GET'));
           if (permission.length) authorizePermission(auth, permission as Permission[]);
         }
-        const args = {
+        // Validation runs inside the context too, because rules such as "not in the future" need the school's date.
+        const parse = () => ({
           req, res, auth,
           params: options.params?.parse(req.params),
           query: options.query?.parse(req.query),
           body: options.body?.parse(req.body ?? {}),
-        } as HandlerArgs<P, Q, B, A>;
+        }) as HandlerArgs<P, Q, B, A>;
 
         const result = await runInContext(
           {
@@ -87,8 +89,9 @@ export function createRouter(prefix: string) {
             userId: auth?.userId ?? null,
             ip: req.ip ?? null,
             requestId: String(req.id ?? ''),
+            timezone,
           },
-          async () => handler(args),
+          async () => handler(parse()),
         );
         if (res.headersSent) return;
         res.status(options.status ?? 200);

@@ -10,6 +10,7 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { LoadingButton, PageSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
+import { nativeProps } from "@/components/forms/fields";
 import { FormSheet, formSchema } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Panel } from "@/features/records/panels";
 import { asOptions } from "@/features/records/people-fields";
 import { StatusPicker } from "@/features/records/status-picker";
-import { optionalText, requiredText } from "@/features/resources/schemas";
+import { markText, optionalText, reasonText, requiredText } from "@/features/resources/schemas";
 import { api, messageOf } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 
@@ -34,11 +35,12 @@ export function SheetsPage() {
   }), [router]);
   return <><PageHeader title="Marks" description="One sheet for each paper and section" /><CommonDataGrid config={config} /></>;
 }
+const marksInput = (max: number) => nativeProps({ input: "number", min: 0, max });
 const returnSchema = formSchema(z.object({ note: requiredText("what should change", 500) }));
 export function CorrectionSheet({ markId, title, max, value, onClose, onDone }: { markId: string; title: string; max: string; value: { status: MarkStatus; marks: string | null; remark: string | null }; onClose: () => void; onDone: () => Promise<unknown> }) {
-  const schema = useMemo(() => formSchema(z.object({ status: z.string().min(1, "Choose"), marks: z.string().trim(), remark: optionalText(255), reason: requiredText("a reason", 500).min(3, "Give a reason") }).refine((v) => v.status !== "present" || (/^\d{1,4}(\.\d{1,2})?$/.test(v.marks) && Number(v.marks) <= Number(max)), { path: ["marks"], message: `Enter marks up to ${Number(max)}` })), [max]);
+  const schema = useMemo(() => formSchema(z.object({ status: z.string().min(1, "Choose"), marks: z.union([z.literal(""), markText]), remark: optionalText(255), reason: reasonText }).refine((v) => v.status !== "present" || (v.marks !== "" && Number(v.marks) <= Number(max)), { path: ["marks"], message: `Enter marks up to ${Number(max)}` })), [max]);
   return <FormSheet title="Correct marks" description={title} schema={schema} submitLabel="Save correction" onClose={onClose} defaults={{ status: value.status, marks: value.marks === null ? "" : String(Number(value.marks)), remark: value.remark }}
-    groups={[{ fields: [{ name: "status", label: "Student was", kind: "select", options: asOptions(["present", "absent", "exempt"]), required: true }, { name: "marks", label: `Marks out of ${Number(max)}`, required: true, showIf: (v) => v.status === "present" }, { name: "remark", label: "Remark" }, { name: "reason", label: "Reason", kind: "multiline", required: true, hint: "Kept in the history. The student gets a new version of the report card." }] }]}
+    groups={[{ fields: [{ name: "status", label: "Student was", kind: "select", options: asOptions(["present", "absent", "exempt"]), required: true }, { name: "marks", label: `Marks out of ${Number(max)}`, required: true, max: Number(max), showIf: (v) => v.status === "present" }, { name: "remark", label: "Remark" }, { name: "reason", label: "Reason", kind: "multiline", required: true, hint: "Kept in the history. The student gets a new version of the report card." }] }]}
     onSubmit={async (v) => { await api.post(`/exams/marks/${markId}/correct`, v.status === "present" ? v : { ...v, marks: null }); toast.success("Marks corrected"); await onDone(); }} />;
 }
 export function MarkSheetPage({ id }: { id: string }) {
@@ -92,7 +94,7 @@ export function MarkSheetPage({ id }: { id: string }) {
             <li key={r.studentId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
               <span className="min-w-40 flex-1 text-sm"><span className="font-medium">{r.fullName}</span><span className="block text-xs text-muted-foreground">{r.rollNumber ? `Roll no. ${r.rollNumber}` : r.admissionNumber}</span></span>
               {s.canEnter ? <>
-                <Input data-marks aria-label={`Marks for ${r.fullName}`} aria-invalid={wrong(v) || undefined} inputMode="decimal" className="w-20 text-right tabular-nums" value={v.status === "present" ? v.marks : ""} disabled={v.status !== "present"} onChange={(e) => change(r, { marks: e.target.value.trim() })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); next(e.currentTarget); } }} />
+                <Input data-marks aria-label={`Marks for ${r.fullName}`} aria-invalid={wrong(v) || undefined} {...marksInput(max)} className="w-24 text-right tabular-nums" value={v.status === "present" ? v.marks : ""} disabled={v.status !== "present"} onChange={(e) => change(r, { marks: e.target.value.trim() })} onKeyDown={(e) => { marksInput(max).onKeyDown?.(e); if (e.key === "Enter") { e.preventDefault(); next(e.currentTarget); } }} />
                 <StatusPicker label={`Status of ${r.fullName}`} options={["present", "absent", "exempt"]} value={v.status} onChange={(x) => change(r, { status: x as MarkStatus })} />
                 <Input aria-label={`Remark for ${r.fullName}`} placeholder="Remark" className="w-full sm:w-48" maxLength={255} value={v.remark} onChange={(e) => change(r, { remark: e.target.value })} />
               </> : <>

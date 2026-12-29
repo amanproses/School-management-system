@@ -64,7 +64,7 @@ test("homework goes to the student and back with marks", async ({ page }, info) 
   await choose(page, "Class and subject", "Class 1 – A, Mathematics");
   await page.getByRole("textbox", { name: "Title" }).fill(title);
   await page.getByRole("dialog").getByLabel("Due").fill(due);
-  await page.getByRole("textbox", { name: "Marks" }).fill("20");
+  await page.getByRole("spinbutton", { name: "Marks" }).fill("20");
   await page.getByLabel("Attachment", { exact: true }).setInputFiles({ name: "task.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64") });
   await expect(page.getByRole("button", { name: "Remove task.png" })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Give homework" }).click();
@@ -86,10 +86,10 @@ test("homework goes to the student and back with marks", async ({ page }, info) 
   await page.goto(url);
   await page.getByRole("button", { name: /^Review / }).click();
   await expect(page.getByText("My essay")).toBeVisible();
-  await page.getByRole("textbox", { name: "Marks out of 20" }).fill("25");
+  await page.getByRole("spinbutton", { name: "Marks out of 20" }).fill("25");
   await page.getByRole("button", { name: "Save review" }).click();
   await expect(page.getByText("Not more than 20")).toBeVisible();
-  await page.getByRole("textbox", { name: "Marks out of 20" }).fill("17.5");
+  await page.getByRole("spinbutton", { name: "Marks out of 20" }).fill("17.5");
   await page.getByRole("textbox", { name: "Feedback" }).fill("Well argued");
   await page.getByRole("button", { name: "Save review" }).click();
   await expect(page.getByText("17.5 / 20")).toBeVisible();

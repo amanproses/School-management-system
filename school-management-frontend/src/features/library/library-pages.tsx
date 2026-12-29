@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookPlus, Check, CopyPlus, Plus, RotateCcw, Tags } from "lucide-react";
+import { ArrowLeft, BookPlus, Check, CopyPlus, Pencil, Plus, RotateCcw, Tags, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -10,47 +10,55 @@ import type { GridConfig, GridRow } from "@/components/data-grid/types";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { PageSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
-import { FormSheet, formSchema, type Values } from "@/components/forms/record-form";
+import { FormSheet, formSchema, type FormField, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Facts, Panel } from "@/features/records/panels";
 import { asOptions } from "@/features/records/people-fields";
 import { ResourcePage, type Resource } from "@/features/resources/resource-page";
-import { amountText, choice, optionalChoice, optionalText, requiredDate, requiredText } from "@/features/resources/schemas";
+import { amountOrZero, choice, optionalChoice, optionalInt, optionalText, requiredDate, requiredInt, requiredText } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
-import { formatDate, formatMoney } from "@/lib/format";
+import { addDays, formatDate, formatMoney, localToday } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
-const bookSchema = formSchema(z.object({
-  title: requiredText("a title", 180),
-  author: requiredText("an author", 160),
-  categoryId: optionalChoice,
-  isbn: optionalText(32),
-  publisher: optionalText(120),
-  edition: optionalText(40),
-  shelfLocation: optionalText(60),
-  copies: z.string().trim().regex(/^\d+$/, "Enter a whole number").optional(),
-}));
-const copiesSchema = formSchema(z.object({
-  count: z.string().trim().regex(/^[1-9]\d*$/, "Enter at least 1"),
-  accessionPrefix: requiredText("a prefix", 16),
-  conditionNote: optionalText(255),
-}));
-const issueSchema = formSchema(z.object({
-  copyId: choice("a copy"),
-  borrowerType: choice("borrower type"),
-  borrowerId: choice("a borrower"),
-  dueOn: requiredDate,
-  note: optionalText(255),
-}));
-const returnSchema = formSchema(z.object({
-  returnedOn: requiredDate,
-  lost: z.boolean(),
-  fineAmount: z.string().trim().refine((v) => !v || amountText.safeParse(v).success, "Enter a valid amount"),
-  finePaid: z.boolean(),
-  note: optionalText(255),
-}));
+const bookShape = {
+  title: requiredText("a title", 180), author: requiredText("an author", 160), categoryId: optionalChoice,
+  isbn: optionalText(32).refine((v) => v === null || (/^[\dXx -]+$/.test(v) && [10, 13].includes(v.replace(/[ -]/g, "").length)), "Enter 10 or 13 digits"),
+  publisher: optionalText(120), publicationYear: optionalInt(1400, new Date().getFullYear() + 1), edition: optionalText(40), shelfLocation: optionalText(60),
+};
+const editSchema = formSchema(z.object(bookShape));
+const bookSchema = formSchema(z.object({ ...bookShape, copies: requiredInt(0, 50) }));
+const bookFields: FormField[] = [
+  { name: "title", label: "Title", required: true, wide: true }, { name: "author", label: "Author", required: true },
+  { name: "categoryId", label: "Category", source: { endpoint: "/library/categories" } }, { name: "isbn", label: "ISBN", hint: "10 or 13 digits" }, { name: "publisher", label: "Publisher" },
+  { name: "publicationYear", label: "Year published", kind: "number", hint: "Such as 2020" }, { name: "edition", label: "Edition" }, { name: "shelfLocation", label: "Shelf location" },
+];
+const copiesSchema = formSchema(z.object({ count: requiredInt(1, 50), accessionPrefix: requiredText("a prefix", 16), conditionNote: optionalText(255) }));
+const copySchema = formSchema(z.object({ status: choice("a status"), conditionNote: optionalText(255) }));
+
+const issueSchema = (withCopy: boolean) => formSchema(z.object({ ...(withCopy ? { copyId: choice("a copy") } : {}), borrowerType: choice("a borrower type"), studentId: optionalChoice, employeeId: optionalChoice, dueOn: requiredDate, note: optionalText(255) })
+  .superRefine((v, ctx) => { const path = v.borrowerType === "student" ? "studentId" : "employeeId"; if (!v[path]) ctx.addIssue({ code: "custom", path: [path], message: "Choose a borrower" }); }));
+const issueSchemas = { anyCopy: issueSchema(true), thisCopy: issueSchema(false) };
+const borrower = (type: "student" | "employee") => ({ endpoint: `/library/borrowers?type=${type}`, label: (r: Values) => String(r.name), detail: (r: Values) => String(r.code) });
+const availableCopies = { endpoint: `/library/copies?filter=${encodeURIComponent(JSON.stringify({ op: "and", conditions: [{ field: "status", operator: "in", value: ["available"] }] }))}`, label: (r: Values) => `${String(r.title)} (${String(r.accessionNumber)})`, detail: (r: Values) => String(r.author) };
+const issueFields: FormField[] = [
+  { name: "borrowerType", label: "Borrower type", kind: "select", options: [{ value: "student", label: "Student" }, { value: "employee", label: "Staff" }], required: true },
+  { name: "studentId", label: "Student", lookup: borrower("student"), required: true, showIf: (v) => v.borrowerType === "student" },
+  { name: "employeeId", label: "Staff member", lookup: borrower("employee"), required: true, showIf: (v) => v.borrowerType === "employee" },
+  { name: "dueOn", label: "Due date", kind: "date", required: true, min: localToday, max: () => addDays(localToday(), 366) },
+  { name: "note", label: "Note" },
+];
+/** Lends one copy. Without `copy`, the user picks any copy that is on the shelf. */
+function IssueSheet({ copy, title, onClose, onDone }: { copy?: BookCopyRow; title?: string; onClose: () => void; onDone: () => Promise<unknown> }) {
+  return (
+    <FormSheet title={copy ? `Issue ${copy.accessionNumber}` : "Issue book"} description={title ?? "Choose a copy on the shelf and who borrows it."} schema={copy ? issueSchemas.thisCopy : issueSchemas.anyCopy} defaults={{ borrowerType: "student", dueOn: addDays(localToday(), 14) }} submitLabel="Issue book" onClose={onClose} aliases={{ borrowerId: "studentId" }}
+      groups={[{ fields: copy ? issueFields : [{ name: "copyId", label: "Book copy", lookup: availableCopies, required: true }, ...issueFields] }]}
+      onSubmit={async ({ studentId, employeeId, ...v }) => { await api.post("/library/issues", { ...v, borrowerId: v.borrowerType === "student" ? studentId : employeeId, ...(copy ? { copyId: copy.id } : {}) }); toast.success("Book issued"); await onDone(); }}
+    />
+  );
+}
+const returnSchema = formSchema(z.object({ returnedOn: requiredDate, lost: z.boolean(), fineAmount: amountOrZero, finePaid: z.boolean(), note: optionalText(255) })
+  .refine((v) => !v.finePaid || Number(v.fineAmount) > 0, { path: ["fineAmount"], message: "Enter the fine that was paid" }));
 
 const categoriesResource: Resource<GridRow> = {
   key: "book-categories", title: "Categories", singular: "Category",
@@ -85,41 +93,15 @@ export function LibraryPage() {
       { key: "isbn", header: "ISBN", type: "text", width: 150, hidden: true },
     ],
   }), [router]);
-
+  if (open === "categories") return <><PageHeader title="Book categories" description="Groups books by subject or section" actions={<Button size="sm" variant="outline" onClick={() => setOpen(undefined)}><ArrowLeft /> Back to catalogue</Button>} /><ResourcePage resource={categoriesResource} embedded /></>;
   return (
     <>
-      <PageHeader title="Library" description="Catalogue, copies and availability" actions={can("library.manage") && (
-        <>
-          <Button size="sm" variant="outline" onClick={() => setOpen("categories")}><Tags /> Categories</Button>
-          <Button size="sm" onClick={() => setOpen("book")}><Plus /> Add book</Button>
-        </>
-      )} />
-      {open === "categories" ? (
-        <div className="space-y-4">
-          <Button size="sm" variant="ghost" onClick={() => setOpen(undefined)}>← Back to catalogue</Button>
-          <ResourcePage resource={categoriesResource} embedded />
-        </div>
-      ) : (
-        <CommonDataGrid config={config} />
-      )}
+      <PageHeader title="Library" description="Catalogue, copies and availability" actions={can("library.manage") && <><Button size="sm" variant="outline" onClick={() => setOpen("categories")}><Tags /> Categories</Button><Button size="sm" onClick={() => setOpen("book")}><Plus /> Add book</Button></>} />
+      <CommonDataGrid config={config} />
       {open === "book" && (
-        <FormSheet wide title="Add book" description="Add a title and optionally create its initial copies." schema={bookSchema} defaults={{ copies: "1" }} submitLabel="Add book" onClose={() => setOpen(undefined)}
-          groups={[{ fields: [
-            { name: "title", label: "Title", required: true, wide: true },
-            { name: "author", label: "Author", required: true },
-            { name: "categoryId", label: "Category", source: { endpoint: "/library/categories" } },
-            { name: "isbn", label: "ISBN" },
-            { name: "publisher", label: "Publisher" },
-            { name: "edition", label: "Edition" },
-            { name: "shelfLocation", label: "Shelf location" },
-            { name: "copies", label: "Initial copies", hint: "Creates numbered copies automatically" },
-          ] }]}
-          onSubmit={async (v) => {
-            const saved = await api.post<{ id: string }>("/library/books", { ...v, copies: Number(v.copies || 0) });
-            toast.success("Book added");
-            await client.invalidateQueries({ queryKey: ["grid", "/library/books"] });
-            router.push(`/app/library/${saved.id}`);
-          }}
+        <FormSheet wide title="Add book" description="Add a title and, if you have them, its copies." schema={bookSchema} defaults={{ copies: "1" }} submitLabel="Add book" onClose={() => setOpen(undefined)}
+          groups={[{ fields: [...bookFields, { name: "copies", label: "Copies to add", kind: "number", required: true, hint: "Each copy gets its own number" }] }]}
+          onSubmit={async (v) => { const saved = await api.post<{ id: string }>("/library/books", v); toast.success("Book added"); await client.invalidateQueries({ queryKey: ["grid"] }); router.push(`/app/library/${saved.id}`); }}
         />
       )}
     </>
@@ -128,53 +110,36 @@ export function LibraryPage() {
 
 interface BookCopyRow { id: string; accessionNumber: string; status: string; conditionNote: string | null }
 interface ActiveIssue { id: string; issuedOn: string; dueOn: string; copy: { accessionNumber: string }; student: { fullName: string } | null; employee: { fullName: string } | null }
-interface BookDetail { id: string; title: string; author: string; isbn: string | null; publisher: string | null; edition: string | null; shelfLocation: string | null; totalCopies: number; availableCopies: number; category: { name: string } | null; copies: BookCopyRow[]; activeIssues: ActiveIssue[] }
-
-const dueInTwoWeeks = () => new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+interface BookDetail { id: string; title: string; author: string; categoryId: string | null; isbn: string | null; publisher: string | null; publicationYear: number | null; edition: string | null; shelfLocation: string | null; totalCopies: number; availableCopies: number; category: { name: string } | null; copies: BookCopyRow[]; activeIssues: ActiveIssue[] }
 
 export function BookDetailPage({ id }: { id: string }) {
+  const router = useRouter();
   const client = useQueryClient();
   const { can } = useSession();
-  const [open, setOpen] = useState<"copies" | { issue: BookCopyRow }>();
-  const [defaultDue] = useState(dueInTwoWeeks);
+  const [open, setOpen] = useState<"copies" | "edit" | "delete" | { issue: BookCopyRow } | { copy: BookCopyRow }>();
   const { data: b, error, refetch } = useQuery({ queryKey: ["book", id], queryFn: () => api.get<BookDetail>(`/library/books/${id}`) });
-  const borrowers = useQuery({
-    queryKey: ["library-borrowers"],
-    enabled: Boolean(open && typeof open === "object"),
-    queryFn: () => api.get<{ students: { id: string; fullName: string; admissionNumber: string }[]; employees: { id: string; fullName: string; employeeCode: string }[] }>("/library/borrowers"),
-  });
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!b) return <PageSkeleton />;
-  const refresh = () => Promise.all([["book", id], ["grid", "/library/books"], ["grid", "/library/issues"]].map((queryKey) => client.invalidateQueries({ queryKey })));
-
+  const close = () => setOpen(undefined);
+  const refresh = () => Promise.all([["book", id], ["grid"], ["lookup"]].map((queryKey) => client.invalidateQueries({ queryKey })));
+  const manage = can("library.manage");
   return (
     <>
-      <PageHeader title={b.title} description={b.author} actions={can("library.manage") && <Button size="sm" onClick={() => setOpen("copies")}><CopyPlus /> Add copies</Button>} />
+      <PageHeader title={b.title} description={b.author} actions={manage && <><Button size="sm" variant="outline" onClick={() => setOpen("delete")}><Trash2 /> Delete</Button><Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button><Button size="sm" onClick={() => setOpen("copies")}><CopyPlus /> Add copies</Button></>} />
       <div className="space-y-4">
         <Panel title="Details">
-          <Facts items={[
-            ["Category", b.category?.name],
-            ["ISBN", b.isbn],
-            ["Publisher", b.publisher],
-            ["Edition", b.edition],
-            ["Shelf", b.shelfLocation],
-            ["Available", `${b.availableCopies} of ${b.totalCopies}`],
-          ]} />
+          <Facts items={[["Category", b.category?.name], ["ISBN", b.isbn], ["Publisher", b.publisher], ["Year published", b.publicationYear], ["Edition", b.edition], ["Shelf", b.shelfLocation], ["Available", `${b.availableCopies} of ${b.totalCopies}`]]} />
         </Panel>
         <Panel title="Copies">
           {b.copies.length === 0 ? <EmptyState title="No copies yet" className="py-8" /> : (
             <ul className="divide-y">
               {b.copies.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                  <span>
-                    <span className="font-medium tabular-nums">{c.accessionNumber}</span>
-                    {c.conditionNote && <span className="ml-2 text-xs text-muted-foreground">{c.conditionNote}</span>}
-                  </span>
+                  <span className="min-w-0"><span className="font-medium tabular-nums">{c.accessionNumber}</span>{c.conditionNote && <span className="ml-2 text-xs text-muted-foreground">{c.conditionNote}</span>}</span>
                   <span className="flex items-center gap-2">
                     <StatusBadge status={c.status} />
-                    {can("library.issue") && c.status === "available" && (
-                      <Button size="sm" variant="outline" onClick={() => setOpen({ issue: c })}><BookPlus /> Issue</Button>
-                    )}
+                    {manage && c.status !== "issued" && <Button size="sm" variant="ghost" aria-label={`Change status of ${c.accessionNumber}`} onClick={() => setOpen({ copy: c })}>Change</Button>}
+                    {can("library.issue") && c.status === "available" && <Button size="sm" variant="outline" aria-label={`Issue ${c.accessionNumber}`} onClick={() => setOpen({ issue: c })}><BookPlus /> Issue</Button>}
                   </span>
                 </li>
               ))}
@@ -186,32 +151,27 @@ export function BookDetailPage({ id }: { id: string }) {
             <ul className="divide-y">
               {b.activeIssues.map((i) => (
                 <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                  <span><span className="font-medium">{i.student?.fullName ?? i.employee?.fullName}</span> · {i.copy.accessionNumber}</span>
-                  <span className="text-xs text-muted-foreground">Issued {formatDate(i.issuedOn)} · Due {formatDate(i.dueOn)}</span>
+                  <span><span className="font-medium">{i.student?.fullName ?? i.employee?.fullName}</span>, {i.copy.accessionNumber}</span>
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground">Issued {formatDate(i.issuedOn)}, due {formatDate(i.dueOn)}{i.dueOn < localToday() && <StatusBadge status="overdue" />}</span>
                 </li>
               ))}
             </ul>
           </Panel>
         )}
       </div>
+      {open === "edit" && <FormSheet wide title="Edit book" description={b.title} groups={[{ fields: bookFields }]} schema={editSchema} record={b as unknown as Values} submitLabel="Save changes" onClose={close} onSubmit={async (v) => { await api.patch(`/library/books/${id}`, v); toast.success("Changes saved"); await refresh(); }} />}
+      {open === "delete" && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Delete ${b.title}?`} description="The book leaves the catalogue. Its lending history is kept. A book with issued copies cannot be deleted." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/library/books/${id}`); toast.success("Book deleted"); await client.invalidateQueries({ queryKey: ["grid"] }); router.push("/app/library"); }} />}
       {open === "copies" && (
-        <FormSheet title="Add copies" description={b.title} schema={copiesSchema} defaults={{ count: "1", accessionPrefix: "ACC" }} submitLabel="Add copies" onClose={() => setOpen(undefined)}
-          groups={[{ fields: [{ name: "count", label: "Number of copies", required: true }, { name: "accessionPrefix", label: "Accession prefix", required: true }, { name: "conditionNote", label: "Condition note" }] }]}
-          onSubmit={async (v) => { await api.post(`/library/books/${id}/copies`, { ...v, count: Number(v.count) }); toast.success("Copies added"); await refresh(); }}
+        <FormSheet title="Add copies" description={b.title} schema={copiesSchema} defaults={{ count: "1", accessionPrefix: "ACC" }} submitLabel="Add copies" onClose={close}
+          groups={[{ fields: [{ name: "count", label: "Number of copies", kind: "number", required: true }, { name: "accessionPrefix", label: "Number starts with", required: true }, { name: "conditionNote", label: "Condition" }] }]}
+          onSubmit={async (v) => { await api.post(`/library/books/${id}/copies`, v); toast.success("Copies added"); await refresh(); }}
         />
       )}
-      {typeof open === "object" && "issue" in open && (
-        <FormSheet title={`Issue ${open.issue.accessionNumber}`} description={b.title} schema={issueSchema} defaults={{ copyId: open.issue.id, borrowerType: "student", dueOn: defaultDue }} submitLabel="Issue book" onClose={() => setOpen(undefined)}
-          groups={[{ fields: [
-            { name: "borrowerType", label: "Borrower type", kind: "select", options: asOptions(["student", "employee"]), required: true },
-            { name: "borrowerId", label: "Borrower", kind: "select", required: true, options: [
-              ...(borrowers.data?.students.map((s) => ({ value: s.id, label: `${s.fullName} (Student, ${s.admissionNumber})` })) ?? []),
-              ...(borrowers.data?.employees.map((e) => ({ value: e.id, label: `${e.fullName} (Staff, ${e.employeeCode})` })) ?? []),
-            ] },
-            { name: "dueOn", label: "Due date", kind: "date", required: true },
-            { name: "note", label: "Note" },
-          ] }]}
-          onSubmit={async (v) => { await api.post("/library/issues", { ...v, copyId: open.issue.id }); toast.success("Book issued"); await refresh(); }}
+      {typeof open === "object" && "issue" in open && <IssueSheet copy={open.issue} title={b.title} onClose={close} onDone={refresh} />}
+      {typeof open === "object" && "copy" in open && (
+        <FormSheet title={`Change ${open.copy.accessionNumber}`} description="Lost and damaged copies cannot be lent." schema={copySchema} record={{ ...open.copy }} submitLabel="Save changes" onClose={close}
+          groups={[{ fields: [{ name: "status", label: "Status", kind: "select", options: asOptions(["available", "damaged", "lost"]), required: true }, { name: "conditionNote", label: "Condition" }] }]}
+          onSubmit={async (v) => { await api.patch(`/library/copies/${open.copy.id}`, v); toast.success("Copy updated"); await refresh(); }}
         />
       )}
     </>
@@ -224,24 +184,11 @@ export function IssuesPage() {
   const [returning, setReturning] = useState<GridRow>();
   const [paying, setPaying] = useState<GridRow>();
   const [issuing, setIssuing] = useState(false);
-  const [defaultDue] = useState(dueInTwoWeeks);
-  const [todayStr] = useState(() => new Date().toISOString().slice(0, 10));
-  const copies = useQuery({
-    queryKey: ["grid", "/library/copies", "available"],
-    enabled: issuing,
-    queryFn: async () => (await api.page<Values>("/library/copies?pageSize=100&filter=" + encodeURIComponent(JSON.stringify({ op: "and", conditions: [{ field: "status", operator: "in", value: ["available"] }] })))).rows,
-  });
-  const borrowers = useQuery({
-    queryKey: ["library-borrowers"],
-    enabled: issuing,
-    queryFn: () => api.get<{ students: { id: string; fullName: string; admissionNumber: string }[]; employees: { id: string; fullName: string; employeeCode: string }[] }>("/library/borrowers"),
-  });
-  const refresh = () => Promise.all([["grid", "/library/issues"], ["grid", "/library/books"], ["grid", "/library/copies"]].map((queryKey) => client.invalidateQueries({ queryKey })));
-
+  const refresh = () => Promise.all([["grid"], ["lookup"], ["book"]].map((queryKey) => client.invalidateQueries({ queryKey })));
+  const staff = can("library.issue");
   const config = useMemo<GridConfig<GridRow>>(() => ({
-    module: "book-issues", title: "Book issues", endpoint: "/library/issues", defaultSort: "issuedOn:desc",
-    empty: { title: "No issued books" },
-    rowActions: can("library.issue") ? [
+    module: "book-issues", title: "Book issues", endpoint: "/library/issues", defaultSort: "issuedOn:desc", empty: { title: "No issued books" },
+    rowActions: staff ? [
       { label: "Return book", icon: RotateCcw, onSelect: (r) => setReturning(r), visible: (r) => r.status === "issued" },
       { label: "Mark fine paid", icon: Check, onSelect: (r) => setPaying(r), visible: (r) => Number(r.fineAmount) > 0 && !r.finePaid },
     ] : [],
@@ -249,54 +196,32 @@ export function IssuesPage() {
       { key: "title", header: "Book", type: "text", width: 210, pinned: "start" },
       { key: "accessionNumber", header: "Copy", type: "text", width: 120 },
       { key: "studentName", header: "Student", type: "text", width: 170 },
-      { key: "employeeName", header: "Staff", type: "text", width: 170 },
+      ...(staff ? [{ key: "employeeName", header: "Staff", type: "text", width: 170 } as const] : []),
       { key: "issuedOn", header: "Issued", type: "date", width: 120 },
       { key: "dueOn", header: "Due", type: "date", width: 120 },
       { key: "returnedOn", header: "Returned", type: "date", width: 120 },
-      { key: "fineAmount", header: "Fine", type: "money", width: 110, render: (r) => (Number(r.fineAmount) > 0 ? `${formatMoney(String(r.fineAmount))}${r.finePaid ? " (paid)" : ""}` : "–") },
-      { key: "status", header: "Status", type: "enum", width: 110, options: asOptions(["issued", "returned", "lost"]), render: (r) => <StatusBadge status={String(r.status)} /> },
+      { key: "fineAmount", header: "Fine", type: "money", width: 130, render: (r) => (Number(r.fineAmount) > 0 ? `${formatMoney(String(r.fineAmount))}${r.finePaid ? " (paid)" : ""}` : "") },
+      { key: "status", header: "Status", type: "enum", width: 120, options: asOptions(["issued", "returned", "lost"]), render: (r) => <StatusBadge status={r.status === "issued" && String(r.dueOn) < localToday() ? "overdue" : String(r.status)} /> },
     ],
-  }), [can]);
-
+  }), [staff]);
   return (
     <>
-      <PageHeader title="Issued books" description={can("library.issue") ? "Issue, return and track overdue books" : "Your borrowed books"} actions={can("library.issue") && <Button size="sm" onClick={() => setIssuing(true)}><BookPlus /> Issue book</Button>} />
-      <Tabs defaultValue="issues">
-        <TabsList><TabsTrigger value="issues">All issues</TabsTrigger></TabsList>
-        <TabsContent value="issues"><CommonDataGrid config={config} /></TabsContent>
-      </Tabs>
-      {issuing && (
-        <FormSheet title="Issue book" description="Select an available copy and borrower." schema={issueSchema} defaults={{ borrowerType: "student", dueOn: defaultDue }} submitLabel="Issue book" onClose={() => setIssuing(false)}
-          groups={[{ fields: [
-            { name: "copyId", label: "Book copy", kind: "select", required: true, options: (copies.data ?? []).map((c) => ({ value: String(c.id), label: `${String(c.accessionNumber)} — ${String(c.title)}` })) },
-            { name: "borrowerType", label: "Borrower type", kind: "select", options: asOptions(["student", "employee"]), required: true },
-            { name: "borrowerId", label: "Borrower", kind: "select", required: true, options: [
-              ...(borrowers.data?.students.map((s) => ({ value: s.id, label: `${s.fullName} (Student, ${s.admissionNumber})` })) ?? []),
-              ...(borrowers.data?.employees.map((e) => ({ value: e.id, label: `${e.fullName} (Staff, ${e.employeeCode})` })) ?? []),
-            ] },
-            { name: "dueOn", label: "Due date", kind: "date", required: true },
-            { name: "note", label: "Note" },
-          ] }]}
-          onSubmit={async (v) => { await api.post("/library/issues", v); toast.success("Book issued"); await refresh(); }}
-        />
-      )}
+      <PageHeader title="Issued books" description={staff ? "Issue, return and track overdue books" : "Your borrowed books"} actions={staff && <Button size="sm" onClick={() => setIssuing(true)}><BookPlus /> Issue book</Button>} />
+      <CommonDataGrid config={config} />
+      {issuing && <IssueSheet onClose={() => setIssuing(false)} onDone={refresh} />}
       {returning && (
-        <FormSheet title="Return book" description={`${String(returning.title)} (${String(returning.accessionNumber)})`} schema={returnSchema} defaults={{ returnedOn: todayStr, lost: false, fineAmount: "0.00", finePaid: false }} submitLabel="Save return" onClose={() => setReturning(undefined)}
+        <FormSheet title="Return book" description={`${String(returning.title)} (${String(returning.accessionNumber)}), due ${formatDate(String(returning.dueOn))}`} schema={returnSchema} defaults={{ returnedOn: localToday(), fineAmount: "0.00" }} submitLabel="Save return" onClose={() => setReturning(undefined)}
           groups={[{ fields: [
-            { name: "returnedOn", label: "Return date", kind: "date", required: true },
-            { name: "lost", label: "Mark copy as lost", kind: "switch" },
-            { name: "fineAmount", label: "Fine amount" },
-            { name: "finePaid", label: "Fine paid now", kind: "switch" },
+            { name: "returnedOn", label: "Return date", kind: "date", required: true, min: String(returning.issuedOn), max: localToday },
+            { name: "fineAmount", label: "Fine", required: true, hint: "0 if there is none" },
+            { name: "finePaid", label: "Fine paid now", kind: "switch", showIf: (v) => Number(v.fineAmount) > 0 },
+            { name: "lost", label: "The copy is lost", kind: "switch", hint: "It can no longer be lent." },
             { name: "note", label: "Note" },
           ] }]}
-          onSubmit={async (v) => { await api.post(`/library/issues/${returning.id}/return`, { ...v, fineAmount: v.fineAmount || "0.00" }); toast.success("Book updated"); await refresh(); }}
+          onSubmit={async (v) => { await api.post(`/library/issues/${returning.id}/return`, { ...v, finePaid: Number(v.fineAmount) > 0 && v.finePaid }); toast.success(v.lost ? "Copy marked as lost" : "Book returned"); await refresh(); }}
         />
       )}
-      {paying && (
-        <ConfirmDialog open onOpenChange={(o) => !o && setPaying(undefined)} title="Mark fine as paid?" description={`Record ${formatMoney(String(paying.fineAmount))} as paid for ${String(paying.title)}.`} confirmLabel="Mark paid"
-          onConfirm={async () => { await api.post(`/library/issues/${paying.id}/pay-fine`); toast.success("Fine marked paid"); await refresh(); }}
-        />
-      )}
+      {paying && <ConfirmDialog open onOpenChange={(o) => !o && setPaying(undefined)} title="Mark fine as paid?" description={`Record ${formatMoney(String(paying.fineAmount))} as paid for ${String(paying.title)}.`} confirmLabel="Mark paid" onConfirm={async () => { await api.post(`/library/issues/${paying.id}/pay-fine`); toast.success("Fine marked paid"); await refresh(); }} />}
     </>
   );
 }

@@ -1,6 +1,11 @@
 import { z } from 'zod';
-import { forbidden } from '../../shared/errors.ts';
+import { School } from '../../database/models/index.ts';
+import { audit } from '../../shared/audit.ts';
+import { requireSchoolId } from '../../shared/context.ts';
+import { forbidden, found } from '../../shared/errors.ts';
 import { createRouter } from '../../shared/http/router.ts';
+import { today } from '../../shared/person.ts';
+import { REPORT_FORMATS, sendReport } from './reports.files.ts';
 import * as reports from './reports.service.ts';
 
 export const reportRoutes = createRouter('/reports');
@@ -10,21 +15,10 @@ r.get('/overview', { access: 'school-member', reason: 'Dashboard summary returns
 r.get('/academic', { access: 'school', permission: 'reports.view' }, () => reports.academicReport());
 r.get('/financial', { access: 'school', permission: 'reports.financial' }, () => reports.financialReport());
 r.get('/administrative', { access: 'school', permission: 'reports.administrative' }, () => reports.administrativeReport());
-r.get('/export', { access: 'school', permission: 'reports.export', query: z.object({ type: z.enum(['academic', 'financial', 'administrative']) }) }, async ({ auth, query, res }) => {
-  let csv: string;
-  if (query.type === 'academic' && auth.can('reports.view')) {
-    const data = await reports.academicReport();
-    csv = reports.toCsv(['Class', 'Marked', 'Present', 'Absent', 'Late', 'Rate %'], data.attendanceByClass.map((x) => [x.className, x.marked, x.present, x.absent, x.late, x.rate]));
-  } else if (query.type === 'financial' && auth.can('reports.financial')) {
-    const data = await reports.financialReport();
-    csv = reports.toCsv(['Class', 'Billed', 'Paid', 'Balance'], data.byClass.map((x) => [x.className, x.billed, x.paid, x.balance]));
-  } else if (query.type === 'administrative' && auth.can('reports.administrative')) {
-    const data = await reports.administrativeReport();
-    csv = reports.toCsv(['Class', 'Total', 'Male', 'Female'], data.studentsByClass.map((x) => [x.className, x.total, x.male, x.female]));
-  } else {
-    throw forbidden('You do not have permission to export this report');
-  }
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${query.type}-report.csv"`);
-  res.send(csv);
+const permissionFor = { academic: 'reports.view', financial: 'reports.financial', administrative: 'reports.administrative' } as const;
+r.get('/export', { access: 'school', permission: 'reports.export', query: z.object({ type: z.enum(reports.REPORT_TYPES), format: z.enum(REPORT_FORMATS).default('csv') }) }, async ({ auth, query: { type, format }, res }) => {
+  if (!auth.can(permissionFor[type])) throw forbidden('You do not have permission to export this report');
+  const [school, tables] = [found(await School.findByPk(requireSchoolId(), { attributes: ['name'] }), 'School'), await reports.reportTables(type)];
+  await audit({ action: 'export', entityType: 'report', summary: `${type}, ${format.toUpperCase()}` });
+  await sendReport(format, { school: school.name, title: `${type.replace(/^./, (m) => m.toUpperCase())} report`, date: today(), tables }, `${type}-report`, res);
 });

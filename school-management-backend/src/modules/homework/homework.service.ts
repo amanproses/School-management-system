@@ -5,7 +5,7 @@ import { ClassSubject, Homework, HomeworkFile, HomeworkSubmission, Section, Stud
 import { audit } from '../../shared/audit.ts';
 import type { AuthContext } from '../../shared/auth-context.ts';
 import { found, notFound, unprocessable } from '../../shared/errors.ts';
-import { claimFile, onlySent, today } from '../../shared/person.ts';
+import { claimFile, dateSchema, onlySent, today } from '../../shared/person.ts';
 import { registerFileAccess, type FileCategory } from '../files/files.service.ts';
 import { assignmentsOf, currentSession, isPortal, portalPlacements } from '../students/student-scope.ts';
 
@@ -34,7 +34,7 @@ async function assertTeaches(auth: AuthContext, target: { sessionId: string; sec
 }
 const fileIds = z.array(z.uuid()).max(10, 'Attach up to 10 files').default([]).refine((v) => new Set(v).size === v.length, 'A file is listed twice');
 const fields = {
-  title: z.string().trim().min(1, 'Enter a title').max(200), instructions: z.string().trim().max(10_000).nullish().transform((v) => v || null), assignedOn: z.iso.date().default(today), dueOn: z.iso.date('Choose a date'), allowLate: z.boolean().default(true),
+  title: z.string().trim().min(1, 'Enter a title').max(200), instructions: z.string().trim().max(10_000).nullish().transform((v) => v || null), assignedOn: dateSchema().default(today), dueOn: dateSchema('Choose a date'), allowLate: z.boolean().default(true),
   maxMarks: z.union([z.string(), z.number()]).nullish().transform((v) => (v === '' || v === null || v === undefined ? null : String(v))).refine((v) => v === null || (/^\d{1,4}(\.\d{1,2})?$/.test(v) && Number(v) > 0), 'Enter marks such as 20'), fileIds,
 };
 export const createSchema = z.object({ sectionId: z.uuid('Choose a section'), subjectId: z.uuid('Choose a subject'), ...fields }).refine((v) => v.dueOn >= v.assignedOn, { path: ['dueOn'], message: 'Must not be before the start date' });

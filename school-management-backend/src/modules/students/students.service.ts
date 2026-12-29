@@ -5,7 +5,7 @@ import { audit } from '../../shared/audit.ts';
 import type { AuthContext } from '../../shared/auth-context.ts';
 import { conflict, found, unprocessable } from '../../shared/errors.ts';
 import { nextNumber } from '../../shared/numbers.ts';
-import { addressFields, claimFile, fullName, onlySent, optionalEmail, optionalId, optionalPhone, personFields, text, today } from '../../shared/person.ts';
+import { addressFields, claimFile, dateSchema, fullName, onlySent, optionalEmail, optionalId, optionalPhone, personFields, text, today } from '../../shared/person.ts';
 import { assertWithinPlan } from '../../shared/plan-limits.ts';
 import { registerFileAccess } from '../files/files.service.ts';
 import { guardianSchema, linkGuardian } from '../parents/parents.service.ts';
@@ -16,7 +16,7 @@ const number = z.preprocess((v) => (v === '' ? undefined : v), z.string().trim()
 const profile = { ...personFields, bloodGroup: z.preprocess((v) => (v === '' ? null : v), z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']).nullish()).transform((v) => v ?? null), nationality: text(60), email: optionalEmail, phone: optionalPhone, ...addressFields, photoFileId: optionalId, previousSchool: text(200), medicalNotes: text(2000) };
 export const placementSchema = z.object({ sectionId: z.uuid('Choose a section'), rollNumber: text(20) });
 export const updateStudentSchema = z.object(profile).partial();
-export const createStudentSchema = z.object({ ...profile, admissionNumber: number, admittedOn: z.iso.date().default(today), sessionId: z.uuid('Choose a session'), ...placementSchema.shape, guardian: guardianSchema });
+export const createStudentSchema = z.object({ ...profile, admissionNumber: number, admittedOn: dateSchema().default(today), sessionId: z.uuid('Choose a session'), ...placementSchema.shape, guardian: guardianSchema });
 type CreateInput = z.output<typeof createStudentSchema>;
 
 /** Registers a student with a class and a parent. Used for direct registration and for approved applications. */
@@ -69,7 +69,7 @@ export async function closeAccount(userId: string | null) {
   await User.update({ status: 'inactive' }, { where: { id: userId } });
   await RefreshToken.update({ revokedAt: new Date() }, { where: { userId, revokedAt: null } });
 }
-export const leaveSchema = z.object({ status: z.enum(['transferred', 'withdrawn', 'graduated']), leftOn: z.iso.date().default(today), reason: text(500) })
+export const leaveSchema = z.object({ status: z.enum(['transferred', 'withdrawn', 'graduated']), leftOn: dateSchema().default(today), reason: text(500) })
   .refine((v) => v.status === 'graduated' || v.reason, { path: ['reason'], message: 'Give a reason' });
 type StudentRow = InstanceType<typeof Student>;
 async function finish(student: StudentRow, status: 'transferred' | 'withdrawn' | 'graduated', leftOn: string, reason: string | null) {

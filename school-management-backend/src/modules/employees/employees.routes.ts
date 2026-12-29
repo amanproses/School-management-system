@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Employee, EmployeeAttendance, TeacherAssignment } from '../../database/models/index.ts';
 import { gridRoutes } from '../../shared/grid/export.ts';
 import { createRouter, idParams } from '../../shared/http/router.ts';
-import { today } from '../../shared/person.ts';
+import { dateSchema, today } from '../../shared/person.ts';
 import { documentSchema } from '../students/students.service.ts';
 import * as service from './employees.service.ts';
 
@@ -43,7 +43,7 @@ gridRoutes(r, '/attendance', {
     checkIn: { label: 'In', type: 'text' }, checkOut: { label: 'Out', type: 'text' }, note: { label: 'Note', type: 'text' },
   },
 }, { access: 'school', permission: 'employee_attendance.view' });
-r.get('/attendance/day', { access: 'school', permission: ['employee_attendance.view', 'employee_attendance.mark'], query: z.object({ date: z.iso.date().default(today) }) }, ({ query }) => service.staffDay(query.date));
+r.get('/attendance/day', { access: 'school', permission: ['employee_attendance.view', 'employee_attendance.mark'], query: z.object({ date: dateSchema().default(today) }) }, ({ query }) => service.staffDay(query.date));
 r.put('/attendance/day', { access: 'school', permission: 'employee_attendance.mark', body: service.staffAttendanceSchema }, ({ auth, body }) => service.markStaff(auth, body));
 
 r.delete('/documents/:id', { ...update, params: idParams }, ({ params }) => service.removeDocument(params.id));

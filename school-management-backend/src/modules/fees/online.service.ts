@@ -57,6 +57,7 @@ const eventSchema = z.object({
   }),
 });
 /** Razorpay repeats an event until it gets a success answer. The event is stored together with its effect, so a failure leaves neither. */
+const timezoneOf = async (schoolId: string) => (await School.findByPk(schoolId, { attributes: ['timezone'] }))?.timezone;
 export async function webhook(req: Request) {
   if (!validWebhook((req as Request & { rawBody?: Buffer }).rawBody ?? Buffer.alloc(0), req.get('x-razorpay-signature') ?? '')) throw badRequest('Signature is not valid');
   const { event, payload } = eventSchema.parse(req.body);
@@ -71,13 +72,13 @@ export async function webhook(req: Request) {
     const paid = payload.payment?.entity;
     if (event === 'payment.captured' && paid?.order_id) {
       const order = await runAsPlatform(() => GatewayOrder.findOne({ where: { orderId: paid.order_id! } }));
-      if (order) await runAsSchool(order.schoolId, () => settle({ id: paid.id, orderId: order.orderId, amount: fromPaise(paid.amount), currency: paid.currency, status: paid.status }));
+      if (order) await runAsSchool(order.schoolId, async () => settle({ id: paid.id, orderId: order.orderId, amount: fromPaise(paid.amount), currency: paid.currency, status: paid.status }), await timezoneOf(order.schoolId));
     }
     const refunded = payload.refund?.entity;
     if ((event === 'refund.processed' || event === 'refund.failed') && refunded) {
       const id = z.object({ refundId: z.uuid() }).safeParse(refunded.notes).data?.refundId;
       const refund = id ? await runAsPlatform(() => Refund.findByPk(id)) : null;
-      if (refund) await runAsSchool(refund.schoolId, () => finishRefund(refund.id, event === 'refund.processed' ? 'processed' : 'failed', refunded.id));
+      if (refund) await runAsSchool(refund.schoolId, () => finishRefund(refund.id, event === 'refund.processed' ? 'processed' : 'failed', refunded.id), await timezoneOf(refund.schoolId));
     }
   });
   return { received: true };

@@ -15,7 +15,7 @@ import { FormSheet, formSchema, type FormField } from "@/components/forms/record
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Facts, Panel } from "@/features/records/panels";
-import { choice, optionalText, requiredDate, requiredText } from "@/features/resources/schemas";
+import { choice, optionalMark, optionalText, requiredDate, requiredText } from "@/features/resources/schemas";
 import { api, type StoredFile } from "@/lib/api";
 import { formatDate, formatDateTime, localToday } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -27,14 +27,13 @@ interface Homework { [key: string]: unknown; id: string; title: string; instruct
 interface Target { id: string; label: string; subjects: { id: string; name: string }[] }
 
 const stored = (files: Attached): StoredFile[] => files.map((f) => ({ id: f.fileId, name: f.file?.originalName ?? "File" }));
-const marksText = z.union([z.literal("").transform(() => null), z.null(), z.string().trim().regex(/^\d{1,4}(\.\d{1,2})?$/, "Enter marks such as 20")]);
 const plainMarks = (v: string | null) => (v === null ? null : String(Number(v)));
-const shape = { title: requiredText("a title", 200), instructions: optionalText(10_000), assignedOn: requiredDate, dueOn: requiredDate, maxMarks: marksText, allowLate: z.boolean() };
+const shape = { title: requiredText("a title", 200), instructions: optionalText(10_000), assignedOn: requiredDate, dueOn: requiredDate, maxMarks: optionalMark, allowLate: z.boolean() };
 const ordered = (v: { assignedOn: string; dueOn: string }) => v.dueOn >= v.assignedOn;
 const order = { path: ["dueOn"], message: "Must not be before the start date" };
 const editSchema = formSchema(z.object(shape).refine(ordered, order));
 const createSchema = formSchema(z.object({ ...shape, target: choice("a class and subject") }).refine(ordered, order));
-const fields: FormField[] = [{ name: "title", label: "Title", required: true, wide: true }, { name: "instructions", label: "Instructions", kind: "multiline" }, { name: "assignedOn", label: "Given on", kind: "date", required: true, hint: "Students see it from this day" }, { name: "dueOn", label: "Due", kind: "date", required: true }, { name: "maxMarks", label: "Marks", hint: "Leave empty for feedback only" }, { name: "allowLate", label: "Accept late work", kind: "switch" }];
+const fields: FormField[] = [{ name: "title", label: "Title", required: true, wide: true }, { name: "instructions", label: "Instructions", kind: "multiline" }, { name: "assignedOn", label: "Given on", kind: "date", required: true, hint: "Students see it from this day" }, { name: "dueOn", label: "Due", kind: "date", required: true, min: (v) => v.assignedOn as string }, { name: "maxMarks", label: "Marks", hint: "Leave empty for feedback only" }, { name: "allowLate", label: "Accept late work", kind: "switch" }];
 
 function HomeworkSheet({ record, onClose }: { record?: Homework; onClose: () => void }) {
   const client = useQueryClient();
@@ -69,14 +68,14 @@ const Answer = ({ work }: { work: Submission }) => <div className="space-y-3 tex
 function ReviewSheet({ row, max, onClose }: { row: Work; max: string | null; onClose: () => void }) {
   const client = useQueryClient();
   const work = row.submission!;
-  const schema = useMemo(() => formSchema(z.object({ status: choice("a result"), marks: marksText.default(null), feedback: optionalText(2000) }).superRefine((v, ctx) => {
+  const schema = useMemo(() => formSchema(z.object({ status: choice("a result"), marks: optionalMark.default(null), feedback: optionalText(2000) }).superRefine((v, ctx) => {
     if (v.status === "returned" && !v.feedback) ctx.addIssue({ code: "custom", path: ["feedback"], message: "Say what should change" });
     if (v.status === "graded" && max !== null && v.marks === null) ctx.addIssue({ code: "custom", path: ["marks"], message: "Enter the marks" });
     if (v.status === "graded" && max !== null && Number(v.marks) > Number(max)) ctx.addIssue({ code: "custom", path: ["marks"], message: `Not more than ${Number(max)}` });
   })), [max]);
   return (
     <FormSheet title="Review work" description={row.fullName} schema={schema} submitLabel="Save review" onClose={onClose} defaults={{ status: "graded", marks: plainMarks(work.marks), feedback: work.feedback }}
-      groups={[{ fields: [{ name: "status", label: "Result", kind: "select", options: [{ value: "graded", label: max === null ? "Accept" : "Give marks" }, { value: "returned", label: "Return for changes" }], required: true }, ...(max === null ? [] : [{ name: "marks", label: `Marks out of ${Number(max)}`, required: true, showIf: (v: Record<string, unknown>) => v.status === "graded" }]), { name: "feedback", label: "Feedback", kind: "multiline" }] }]}
+      groups={[{ fields: [{ name: "status", label: "Result", kind: "select", options: [{ value: "graded", label: max === null ? "Accept" : "Give marks" }, { value: "returned", label: "Return for changes" }], required: true }, ...(max === null ? [] : [{ name: "marks", label: `Marks out of ${Number(max)}`, required: true, max: Number(max), showIf: (v: Record<string, unknown>) => v.status === "graded" }]), { name: "feedback", label: "Feedback", kind: "multiline" }] }]}
       onSubmit={async (v) => { await api.post(`/homework/submissions/${work.id}/review`, max === null ? { ...v, marks: null } : v); toast.success("Review saved"); await client.invalidateQueries({ queryKey: ["homework"] }); }}>
       <section className="rounded-lg border p-3"><h2 className="mb-2 text-sm font-semibold">Submitted work</h2><Answer work={work} /></section>
     </FormSheet>

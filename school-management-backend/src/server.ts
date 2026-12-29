@@ -6,6 +6,10 @@ import { sequelize } from './database/connection.ts';
 await sequelize.authenticate();
 const server = createApp().listen(env.PORT, () => logger.info(`API listening on port ${env.PORT}`));
 
+// Longer than the proxy in front keeps idle connections. Otherwise it may send a request on one this server has just closed.
+server.keepAliveTimeout = 75_000;
+server.headersTimeout = 80_000;
+
 let stopping = false;
 function shutdown(signal: string) {
   if (stopping) return;

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AcademicSession, SchoolClass, Section, Student, StudentEnrollment, StudentParent, Parent } from '../../src/database/models/index.ts';
+import { AcademicSession, BookCopy, SchoolClass, Section, Student, StudentEnrollment, StudentParent, Parent } from '../../src/database/models/index.ts';
 import { runAsSchool } from '../../src/shared/context.ts';
 import { makeSchool, signIn, type TestSchool } from '../helpers/factory.ts';
 
@@ -36,7 +36,22 @@ beforeAll(async () => {
   });
 });
 
+it('lets the transport office choose a session, and nothing else from academics', async () => {
+  expect((await transport.get('/academics/sessions')).status).toBe(200);
+  expect((await transport.get('/academics/classes')).status).toBe(403);
+  expect((await transport.post('/academics/sessions', { name: 'X', startsOn: '2030-04-01', endsOn: '2031-03-31' })).status).toBe(403);
+});
+
 describe('library workflow', () => {
+  it('skips copy numbers that are already in use', async () => {
+    const make = async (body: object) => (await librarian.post('/library/books', { title: 'Numbers', author: 'A', copies: 0, ...body })).body.data;
+    const book = await make({});
+    const numbers = (r: { body: { data: { accessionNumber: string }[] } }) => r.body.data.map((c) => c.accessionNumber);
+    const first = await librarian.post(`/library/books/${book.id}/copies`, { count: 1, accessionPrefix: 'IMP' });
+    expect(numbers(first)).toEqual(['IMP00001']);
+    await runAsSchool(school.id, () => BookCopy.create({ bookId: book.id, accessionNumber: 'IMP00003', status: 'available' }));
+    expect(numbers(await librarian.post(`/library/books/${book.id}/copies`, { count: 3, accessionPrefix: 'IMP' }))).toEqual(['IMP00002', 'IMP00004', 'IMP00005']);
+  });
   it('adds books and copies, issues to a student, prevents double issue, and returns with fine', async () => {
     const cat = await librarian.post('/library/categories', { name: 'Physics' });
     expect(cat.status).toBe(201);

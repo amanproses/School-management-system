@@ -4,8 +4,6 @@ const api = process.env.API_ORIGIN ?? "http://localhost:4000";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  cacheComponents: true,
-  partialPrefetching: true,
   // Compiles Tailwind. Without this rule the build still succeeds, but with no utility classes.
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
   // The browser only sees this origin, so auth cookies stay first-party.

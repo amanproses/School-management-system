@@ -94,7 +94,7 @@ test("an examination is scheduled, marked, approved, published, corrected, and s
 
   await page.getByRole("button", { name: "Correct English" }).click();
   const fix = page.getByRole("dialog");
-  await fix.getByRole("textbox", { name: "Marks out of 50" }).fill("48");
+  await fix.getByRole("spinbutton", { name: "Marks out of 50" }).fill("48");
   await fix.getByRole("textbox", { name: "Reason" }).fill("Recounted answer sheet");
   await fix.getByRole("button", { name: "Save correction" }).click();
   await expect(page.getByText("Marks corrected")).toBeVisible();

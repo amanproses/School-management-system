@@ -14,7 +14,15 @@ import { api, fileUrl, messageOf, uploadFile, type FileCategory } from "@/lib/ap
 import { initials } from "@/lib/format";
 
 export const Panel = ({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) => (
-  <section className="rounded-lg border bg-card"><div className="flex min-h-11 items-center justify-between gap-3 border-b px-4 py-1.5"><h2 className="text-sm font-semibold">{title}</h2>{actions && <div className="flex gap-2">{actions}</div>}</div>{children}</section>
+  <section className="erp-card overflow-hidden rounded-xl">
+    <div className="flex min-h-12 items-center justify-between gap-3 border-b border-border/80 px-4 py-2">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        {title}
+      </h2>
+      {actions && <div className="flex gap-2">{actions}</div>}
+    </div>
+    {children}
+  </section>
 );
 /** Label and value pairs. Empty values are left out, so a short record stays short. */
 export function Facts({ items }: { items: [string, ReactNode][] }) {

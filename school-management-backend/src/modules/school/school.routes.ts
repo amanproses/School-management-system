@@ -3,8 +3,9 @@ import { inTransaction } from '../../database/connection.ts';
 import { AcademicSession, ClassSubject, Department, Designation, FeeStructure, OnboardingProgress, School, SchoolClass, Section, StoredFile, Subject, User } from '../../database/models/index.ts';
 import { audit } from '../../shared/audit.ts';
 import { requireSchoolId } from '../../shared/context.ts';
-import { found, unprocessable } from '../../shared/errors.ts';
+import { badRequest, found, unprocessable } from '../../shared/errors.ts';
 import { createRouter } from '../../shared/http/router.ts';
+import { validPostalCode } from '../../shared/person.ts';
 import { phoneSchema } from '../users/users.validator.ts';
 
 const text = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
@@ -25,6 +26,7 @@ r.patch('/profile', { ...update, body: profileSchema }, ({ body }) =>
   inTransaction(async () => {
     const school = await mySchool(true);
     if (body.logoFileId) found(await StoredFile.findOne({ where: { id: body.logoFileId, category: 'logo' } }), 'Logo');
+    if (body.postalCode && !validPostalCode(body.postalCode, body.country ?? school.country)) throw badRequest('Some details need attention', [{ path: 'postalCode', message: 'Enter a valid PIN or postal code' }]);
     const before = school.get({ plain: true });
     await school.update(body);
     await audit({ action: 'school.update', entityType: 'school', entityId: school.id, before, after: school.get({ plain: true }) });

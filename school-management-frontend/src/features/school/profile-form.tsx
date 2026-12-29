@@ -8,14 +8,14 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { FormSkeleton, LoadingButton, Spinner } from "@/components/feedback/loaders";
 import { ErrorState } from "@/components/feedback/states";
-import { showFormError, TextField } from "@/components/forms/fields";
+import { FormLimits, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { emailText, optionalText, phoneText, requiredText } from "@/features/resources/schemas";
+import { emailText, optionalPin, optionalText, phoneText, requiredText } from "@/features/resources/schemas";
 import { api, fileUrl, messageOf, uploadFile } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
-const schema = z.object({ name: requiredText("the school name", 200), email: emailText, phone: phoneText, addressLine: requiredText("the address", 255), city: requiredText("the city"), state: requiredText("the state"), postalCode: optionalText(20), board: optionalText(60), website: z.union([z.literal("").transform(() => null), z.url({ protocol: /^https?$/, error: "Enter a full address such as https://school.example" })]) });
+const schema = z.object({ name: requiredText("the school name", 200).min(3, "Enter the full school name"), email: emailText, phone: phoneText, addressLine: requiredText("the address", 255), city: requiredText("the city"), state: requiredText("the state"), postalCode: optionalPin, board: optionalText(60), website: z.union([z.literal("").transform(() => null), z.url({ protocol: /^https?$/, error: "Enter a full address such as https://school.example" }).max(255, "Use at most 255 characters").meta({ input: "url", maxLength: 255 })]) });
 type Output = z.output<typeof schema>;
 type Input = { [K in keyof Output]: string };
 type School = { [K in keyof Output]: string | null } & { logoFileId: string | null };
@@ -27,16 +27,16 @@ function useRefresh() { const client = useQueryClient(); return () => Promise.al
 function DetailsForm({ school }: { school: School }) {
   const { can } = useSession();
   const refresh = useRefresh();
-  const { control, handleSubmit, setError, formState } = useForm<Input, unknown, Output>({ resolver: zodResolver(schema) as unknown as Resolver<Input, unknown, Output>, defaultValues: Object.fromEntries(names.map((n) => [n, school[n] ?? ""])) as Input });
+  const { control, handleSubmit, setError, formState } = useForm<Input, unknown, Output>({ mode: "onTouched", resolver: zodResolver(schema) as unknown as Resolver<Input, unknown, Output>, defaultValues: Object.fromEntries(names.map((n) => [n, school[n] ?? ""])) as Input });
   const submit = handleSubmit(async (v) => { try { await api.patch("/school/profile", v); toast.success("School profile saved"); await refresh(); } catch (e) { showFormError(e, setError, names); } });
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate>
+    <FormLimits schema={schema}><form onSubmit={(e) => void submit(e)} noValidate>
       <fieldset disabled={!can("school.update")} className="grid gap-4 sm:grid-cols-2">
         <TextField control={control} name="name" label="School name" required className="sm:col-span-2" /><TextField control={control} name="email" label="Email" type="email" required /><TextField control={control} name="phone" label="Phone" type="tel" required />
         <TextField control={control} name="addressLine" label="Address" required className="sm:col-span-2" /><TextField control={control} name="city" label="City" required /><TextField control={control} name="state" label="State" required /><TextField control={control} name="postalCode" label="PIN code" /><TextField control={control} name="board" label="Board" /><TextField control={control} name="website" label="Website" className="sm:col-span-2" placeholder="https://" />
         {can("school.update") && <div><LoadingButton type="submit" size="sm" loading={formState.isSubmitting}>Save profile</LoadingButton></div>}
       </fieldset>
-    </form>
+    </form></FormLimits>
   );
 }
 function LogoEditor({ logoFileId }: { logoFileId: string | null }) {

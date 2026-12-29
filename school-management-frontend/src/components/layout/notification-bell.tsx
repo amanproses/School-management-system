@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 interface NotificationItem {
   id: string;
@@ -43,15 +44,31 @@ export function NotificationBell() {
 
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label={unread ? `Notifications (${unread} unread)` : "Notifications"} className="relative" />}>
-        <Bell />
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative rounded-full"
+          />
+        }
+      >
+        <Bell aria-hidden className="size-4" />
+        <span className="sr-only">{unread ? `Notifications (${unread} unread)` : "Notifications"}</span>
         {unread > 0 && (
-          <span className="absolute top-1.5 right-1.5 flex size-2 rounded-full bg-destructive" aria-hidden />
+          <span
+            aria-hidden
+            className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-sm ring-2 ring-card"
+          >
+            {unread > 9 ? "9+" : unread}
+          </span>
         )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
-        <div className="flex items-center justify-between border-b px-3 py-2">
-          <span className="text-sm font-semibold">Notifications{unread > 0 ? ` (${unread})` : ""}</span>
+      <PopoverContent align="end" className="w-84 overflow-hidden rounded-xl p-0 shadow-xl">
+        <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2.5">
+          <span className="text-sm font-semibold">
+            Notifications{unread > 0 ? ` (${unread})` : ""}
+          </span>
           {unread > 0 && (
             <Button variant="ghost" size="xs" onClick={() => void markAll()}>
               <CheckCheck /> Mark all read
@@ -59,14 +76,16 @@ export function NotificationBell() {
           )}
         </div>
         {items.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">You are all caught up.</p>
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground">You are all caught up.</p>
         ) : (
           <ul className="max-h-80 divide-y overflow-y-auto">
             {items.map((n) => {
               const inner = (
                 <>
                   <span className="flex items-start justify-between gap-2">
-                    <span className={n.readAt ? "text-sm font-medium text-secondary-foreground" : "text-sm font-semibold text-foreground"}>{n.title}</span>
+                    <span className={cn("text-sm", n.readAt ? "font-medium text-secondary-foreground" : "font-semibold text-foreground")}>
+                      {n.title}
+                    </span>
                     {!n.readAt && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />}
                   </span>
                   <span className="line-clamp-2 text-xs text-muted-foreground">{n.body}</span>
@@ -76,11 +95,19 @@ export function NotificationBell() {
               return (
                 <li key={n.id}>
                   {n.href ? (
-                    <Link href={n.href} onClick={() => { if (!n.readAt) void markRead(n.id); }} className="flex flex-col gap-0.5 px-3 py-2.5 hover:bg-muted/60">
+                    <Link
+                      href={n.href}
+                      onClick={() => { if (!n.readAt) void markRead(n.id); }}
+                      className={cn("flex flex-col gap-0.5 px-4 py-3 transition-colors hover:bg-muted/60", !n.readAt && "bg-accent/35")}
+                    >
                       {inner}
                     </Link>
                   ) : (
-                    <button type="button" onClick={() => { if (!n.readAt) void markRead(n.id); }} className="flex w-full flex-col gap-0.5 px-3 py-2.5 text-left hover:bg-muted/60">
+                    <button
+                      type="button"
+                      onClick={() => { if (!n.readAt) void markRead(n.id); }}
+                      className={cn("flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-muted/60", !n.readAt && "bg-accent/35")}
+                    >
                       {inner}
                     </button>
                   )}
@@ -89,8 +116,10 @@ export function NotificationBell() {
             })}
           </ul>
         )}
-        <div className="border-t px-3 py-1.5 text-center">
-          <Link href="/app/announcements" className="text-xs font-medium text-primary hover:underline">See all announcements</Link>
+        <div className="border-t bg-muted/30 px-4 py-2 text-center">
+          <Link href="/app/announcements" className="text-xs font-semibold text-primary hover:underline">
+            See all announcements
+          </Link>
         </div>
       </PopoverContent>
     </Popover>

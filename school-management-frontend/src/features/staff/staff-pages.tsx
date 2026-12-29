@@ -18,7 +18,7 @@ import { DocumentsPanel, Facts, Panel, PhotoEditor, type Account, type DocumentR
 import { addressOf, asOptions, sectionField, sessionField, teacherLookup } from "@/features/records/people-fields";
 import { choice, emailText, optionalChoice, requiredDate } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
-import { formatDate, formatDateTime, formatMoney, humanize } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney, humanize, localToday } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { EditStaffSheet, formatQualification, useRoleOptions, type Qualification } from "./staff-form";
 
@@ -70,7 +70,7 @@ export function StaffProfile({ id }: { id: string }) {
         {edit && <DocumentsPanel documents={e.documents} category="employee_document" canEdit onAdd={async (b) => { await api.post(`/employees/${id}/documents`, b); await refresh(); }} onRemove={async (d) => { await api.delete(`/employees/documents/${d}`); await refresh(); }} />}
       </div>
       {open === "edit" && <EditStaffSheet employee={e} onClose={close} onDone={refresh} />}
-      {open === "left" && <FormSheet destructive title="Record leaving" description={`${e.fullName} will no longer be able to sign in. Current classes must be given to someone else first.`} groups={[{ fields: [{ name: "leftOn", label: "Last day", kind: "date", required: true }] }]} schema={leftSchema} defaults={{ leftOn: new Date().toISOString().slice(0, 10) }} submitLabel="Record leaving" onClose={close} onSubmit={async (v) => { await api.post(`/employees/${id}/left`, v); toast.success("Leaving recorded"); await refresh(); }} />}
+      {open === "left" && <FormSheet destructive title="Record leaving" description={`${e.fullName} will no longer be able to sign in. Current classes must be given to someone else first.`} groups={[{ fields: [{ name: "leftOn", label: "Last day", kind: "date", required: true }] }]} schema={leftSchema} defaults={{ leftOn: localToday() }} submitLabel="Record leaving" onClose={close} onSubmit={async (v) => { await api.post(`/employees/${id}/left`, v); toast.success("Leaving recorded"); await refresh(); }} />}
       {open === "account" && <FormSheet title="Create account" description={`${e.fullName} will get an email with a link to choose a password.`} groups={[{ fields: [{ name: "email", label: "Sign-in email", kind: "email", required: true }, { name: "roleIds", label: "Roles", kind: "checkboxes", options: roles, required: true }] }]} schema={accountSchema} defaults={{ email: e.email }} submitLabel="Send invitation" onClose={close} onSubmit={async (v) => { const { invitationSent } = await api.post<{ invitationSent: boolean }>(`/employees/${id}/account`, v); if (invitationSent) toast.success("Invitation sent"); else toast.warning("Account created, but the email could not be sent."); await refresh(); }} />}
       {open === "archive" && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Archive ${e.fullName}?`} description="They will no longer appear in lists." confirmLabel="Archive" onConfirm={async () => { await api.delete(`/employees/${id}`); await client.invalidateQueries({ queryKey: ["grid"] }); router.push("/app/staff"); }} />}
     </>
