@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, LockOpen, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarRange, LockOpen, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -18,7 +18,10 @@ import { asOptions, sessionField } from "@/features/records/people-fields";
 import { choice, optionalChoice, requiredDate, requiredText } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { DateLeaf, SplitBar } from "@/components/visual/figures";
 import { useSession } from "@/lib/session";
+import { cn } from "@/lib/utils";
+import { Stages } from "@/components/visual/stages";
 import { PapersEditor, type Paper } from "./papers-editor";
 
 export interface Exam { [key: string]: unknown; id: string; name: string; startsOn: string; endsOn: string; status: string; examTypeId: string; gradeScaleId: string; type: { name: string }; session: { name: string }; gradeScale: { name: string }; classes: { id: string; name: string }[]; papers: Paper[]; progress: { open: number; submitted: number; returned: number; approved: number } | null; missingSheets: number }
@@ -47,11 +50,13 @@ export function ExamsPage() {
   const [open, setOpen] = useState(false);
   const config = useMemo<GridConfig<GridRow>>(() => ({
     module: "examinations", title: "Examinations", endpoint: "/exams", defaultSort: "startsOn:desc", onRowOpen: (r) => router.push(`/app/exams/${r.id}`), empty: { title: "No examinations yet" },
-    columns: [{ key: "name", header: "Name", type: "text", width: 260, pinned: "start" }, { key: "typeName", header: "Type", type: "text", width: 170 }, { key: "startsOn", header: "First day", type: "date", width: 130 }, { key: "endsOn", header: "Last day", type: "date", width: 130 }, { key: "status", header: "Status", type: "enum", width: 140, options: asOptions(["draft", "marks_entry", "published"]), render: (r) => <StatusBadge status={String(r.status)} /> }, { key: "sessionName", header: "Session", type: "text", width: 120 }],
+    columns: [{ key: "name", header: "Name", type: "text", width: 260, pinned: "start", mark: "thing" }, { key: "typeName", header: "Type", type: "text", width: 170 }, { key: "startsOn", header: "First day", type: "date", width: 130 }, { key: "endsOn", header: "Last day", type: "date", width: 130 }, { key: "status", header: "Status", type: "enum", width: 140, options: asOptions(["draft", "marks_entry", "published"]), render: (r) => <StatusBadge status={String(r.status)} /> }, { key: "sessionName", header: "Session", type: "text", width: 120 }],
   }), [router]);
   return <><PageHeader title="Examinations" description={user.userType === "staff" ? "Papers, marks and results" : "Dates, times and papers"} actions={can("exam.create") && <Button size="sm" onClick={() => setOpen(true)}><Plus /> Add examination</Button>} /><CommonDataGrid config={config} />{open && <ExamModal onClose={() => setOpen(false)} />}</>;
 }
 const clock = (t: string) => t.slice(0, 5);
+const stages = ["Plan the papers", "Enter and approve marks", "Results published"];
+const stageAt: Record<string, number> = { draft: 0, marks_entry: 1, published: 3 };
 export function ExamDetail({ id }: { id: string }) {
   const router = useRouter();
   const client = useQueryClient();
@@ -67,23 +72,29 @@ export function ExamDetail({ id }: { id: string }) {
   const waiting = p ? p.open + p.submitted + p.returned : 0;
   return (
     <>
-      <PageHeader title={e.name} description={`${e.type.name}, ${e.session.name}`} actions={<>
+      <PageHeader title={e.name} description={`${e.type.name}, ${e.session.name}`} badge={<StatusBadge status={e.status} />} actions={<>
         {edit && <Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button>}
         {edit && e.status === "draft" && <><Button size="sm" variant="outline" onClick={() => setOpen("delete")}><Trash2 /> Delete</Button><Button size="sm" onClick={() => setOpen("open")}><LockOpen /> Open for marks</Button></>}
         {edit && e.missingSheets > 0 && <Button size="sm" variant="outline" onClick={() => setOpen("open")}>Add missing sheets</Button>}
         {can("exam.publish") && e.status === "marks_entry" && <Button size="sm" disabled={waiting > 0 || e.missingSheets > 0} title={waiting ? "Every mark sheet must be approved first" : undefined} onClick={() => setOpen("publish")}><Send /> Publish results</Button>}
       </>} />
-      <div className="space-y-4">
-        <Panel title="Overview" actions={<StatusBadge status={e.status} />}><Facts items={[["Dates", `${formatDate(e.startsOn)} to ${formatDate(e.endsOn)}`], ["Grade scale", e.gradeScale.name], ...(p && e.status !== "draft" ? ([["Sheets approved", `${p.approved} of ${p.approved + waiting}`], ["Waiting for review", String(p.submitted)], ["Not submitted", String(p.open + p.returned)]] as [string, string][]) : [])]} />{p && e.status !== "draft" && <div className="border-t px-4 py-2"><Button size="sm" variant="link" className="px-0" onClick={() => router.push(e.status === "published" ? "/app/exams/results" : "/app/exams/marks")}>{e.status === "published" ? "See results" : "See mark sheets"}</Button></div>}</Panel>
+      <div className="stagger space-y-4">
+        <Panel title="Overview" icon={CalendarRange} actions={p && e.status !== "draft" && <Button size="sm" variant="outline" onClick={() => router.push(e.status === "published" ? "/app/exams/results" : "/app/exams/marks")}>{e.status === "published" ? "See results" : "See mark sheets"}</Button>}>
+          <Stages steps={stages} at={stageAt[e.status] ?? 0} className="border-b" />
+          <Facts items={[["Dates", `${formatDate(e.startsOn)} to ${formatDate(e.endsOn)}`], ["Grade scale", e.gradeScale.name], ["Classes", String(e.classes.length)], ["Papers", String(e.papers.length)]]} />
+          {p && e.status !== "draft" && <div className="border-t px-4 py-4"><p className="mb-2.5 text-sm font-semibold">Mark sheets</p><SplitBar label="Mark sheets" parts={[{ name: "Sheets approved", value: p.approved, text: `${p.approved} of ${p.approved + waiting}`, color: "var(--success)" }, { name: "Waiting for review", value: p.submitted, text: String(p.submitted), color: "var(--marigold)" }, { name: "Not submitted", value: p.open + p.returned, text: String(p.open + p.returned), color: "var(--muted-foreground)" }]} /></div>}
+        </Panel>
+        <div className={cn("grid items-start gap-4", e.classes.length > 1 && "xl:grid-cols-2")}>
         {e.classes.map((c) => {
           const papers = e.papers.filter((x) => x.classId === c.id);
-          if (typeof open === "object" && open.classId === c.id) return <PapersEditor key={c.id} exam={e} classId={c.id} className={c.name} papers={papers} onClose={close} onSaved={refresh} />;
+          if (typeof open === "object" && open.classId === c.id) return <div key={c.id} className="col-span-full"><PapersEditor exam={e} classId={c.id} className={c.name} papers={papers} onClose={close} onSaved={refresh} /></div>;
           return (
             <Panel key={c.id} title={c.name} actions={edit && <Button size="sm" variant="outline" aria-label={`Set papers for ${c.name}`} onClick={() => setOpen({ classId: c.id })}><CalendarClock /> {papers.length ? "Change papers" : "Add papers"}</Button>}>
-              {papers.length === 0 ? <EmptyState title="No papers yet" className="py-6" /> : <ul className="divide-y">{papers.map((x) => <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-sm"><span className="font-medium">{x.subject.name}</span><span className="flex flex-wrap gap-x-4 text-muted-foreground tabular-nums"><span>{formatDate(x.date)}</span><span>{clock(x.startsAt)} to {clock(x.endsAt)}</span>{x.room && <span>{x.room.name}</span>}<span>{Number(x.maxMarks)} marks, {Number(x.passMarks)} to pass</span></span></li>)}</ul>}
+              {papers.length === 0 ? <EmptyState title="No papers yet" className="py-6" /> : <ul className="sheet-rows divide-y">{papers.map((x) => <li key={x.id} className="flex items-center gap-3.5 px-4 py-2.5 text-sm"><DateLeaf date={x.date} /><span className="min-w-0 flex-1"><span className="block font-semibold">{x.subject.name}</span><span className="block text-xs text-muted-foreground tabular-nums">{clock(x.startsAt)} to {clock(x.endsAt)}{x.room && `, ${x.room.name}`}</span></span><span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums">{Number(x.maxMarks)} marks, {Number(x.passMarks)} to pass</span></li>)}</ul>}
             </Panel>
           );
         })}
+        </div>
       </div>
       {open === "edit" && <ExamModal record={e} onClose={close} />}
       {open === "delete" && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Delete ${e.name}?`} description="The examination and its papers are removed." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/exams/${id}`); await client.invalidateQueries({ queryKey: ["grid", "/exams"] }); router.push("/app/exams"); }} />}

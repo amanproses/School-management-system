@@ -45,11 +45,12 @@ export function Modal({ title, description, badge, size = "md", onClose, childre
     }}>
       <Dialog.Portal>
         <Dialog.Backdrop forceRender data-slot="modal-overlay" className="fixed inset-0 z-50 bg-slate-950/45 transition-opacity duration-150 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs dark:bg-black/60" />
-        <Dialog.Popup data-slot="modal" data-size={size} className={cn("fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-popover text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none transition duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 sm:max-h-[calc(100dvh-4rem)]", widths[size])}>
+        <Dialog.Popup data-slot="modal" data-size={size} className={cn("fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-popover text-sm text-popover-foreground shadow-2xl ring-1 ring-foreground/10 outline-none transition duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] data-starting-style:translate-y-[calc(-50%+1.25rem)] data-starting-style:scale-[0.97] data-starting-style:opacity-0 sm:max-h-[calc(100dvh-4rem)]", widths[size])}>
           <ModalContext value={control}>
-            <header data-slot="modal-header" className="shrink-0 space-y-0.5 border-b py-3.5 pr-14 pl-5">
-              <div className="flex flex-wrap items-center gap-2"><Dialog.Title className="min-w-0 font-heading text-base font-semibold break-words">{title}</Dialog.Title>{badge}</div>
-              <Dialog.Description className="text-sm break-words text-muted-foreground">{description}</Dialog.Description>
+            <header data-slot="modal-header" className="relative shrink-0 space-y-0.5 overflow-hidden border-b py-4 pr-14 pl-6">
+              <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-area" /><span aria-hidden className="ruled pointer-events-none absolute inset-y-0 right-0 w-2/5" />
+              <div className="relative flex flex-wrap items-center gap-2"><Dialog.Title className="min-w-0 font-heading text-[17px] font-semibold break-words">{title}</Dialog.Title>{badge}</div>
+              <Dialog.Description className="relative text-sm break-words text-muted-foreground">{description}</Dialog.Description>
             </header>
             {children}
             {/* Last in the markup, so the first field gets the focus when the modal opens. */}
@@ -62,8 +63,8 @@ export function Modal({ title, description, badge, size = "md", onClose, childre
   );
 }
 /** The only part that scrolls. */
-export const ModalBody = ({ className, ...props }: ComponentProps<"div">) => <div data-slot="modal-body" className={cn("min-h-0 flex-auto overflow-y-auto overscroll-contain p-5", className)} {...props} />;
-export const ModalFooter = ({ className, ...props }: ComponentProps<"div">) => <div data-slot="modal-footer" className={cn("flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-muted/40 px-5 py-3", className)} {...props} />;
+export const ModalBody = ({ className, ...props }: ComponentProps<"div">) => <div data-slot="modal-body" className={cn("min-h-0 flex-auto overflow-y-auto overscroll-contain px-6 py-5", className)} {...props} />;
+export const ModalFooter = ({ className, ...props }: ComponentProps<"div">) => <div data-slot="modal-footer" className={cn("flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-muted/50 px-6 py-3", className)} {...props} />;
 /** Wraps the body and footer of a form, so both stay in place while the fields scroll. */
 export const ModalForm = ({ className, ...props }: ComponentProps<"form">) => <form noValidate className={cn("flex min-h-0 flex-auto flex-col", className)} {...props} />;
 export function ModalClose({ children = "Close", ...props }: Omit<ComponentProps<typeof Button>, "onClick">) {

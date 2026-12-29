@@ -7,7 +7,7 @@ import {
   columnOrderingFeature, columnPinningFeature, columnResizingFeature, columnSizingFeature, columnVisibilityFeature, rowSelectionFeature, rowSortingFeature,
   tableFeatures, useTable, type ColumnDef, type Header, type Updater,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Ellipsis, Eye, Search, SearchX, TextSearch, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronLeft, ChevronRight, Download, Ellipsis, Eye, Minus, Search, SearchX, TextSearch, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Spinner } from "@/components/feedback/loaders";
@@ -17,6 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PersonMark, ThingMark } from "@/components/visual/person";
 import { api, messageOf } from "@/lib/api";
 import { formatDate, formatDateTime, formatMoney, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -29,7 +30,7 @@ import type { CommonDataGridProps, FilterGroup, GridColumn, GridRow, GridState, 
 
 const features = tableFeatures({ columnSizingFeature, columnResizingFeature, columnOrderingFeature, columnPinningFeature, columnVisibilityFeature, rowSelectionFeature, rowSortingFeature });
 type Features = typeof features;
-const headerBg = "bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))]";
+const headerBg = "bg-[color-mix(in_srgb,var(--area)_8%,var(--card))]";
 const rowHeight = { compact: "h-9", standard: "h-12", comfortable: "h-14" };
 const NO_ROWS: never[] = [];
 const resolve = <T,>(updater: Updater<T>, current: T) => (typeof updater === "function" ? (updater as (old: T) => T)(current) : updater);
@@ -145,13 +146,14 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
 
   return (
     <section aria-label={config.title} className="erp-card overflow-hidden rounded-xl">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-card px-4 py-2.5">
-        <div className="relative w-full sm:w-64">
+      <div className="relative flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2.5">
+        {own.isFetching && page && <span aria-hidden className="absolute inset-x-0 -bottom-px z-10 h-0.5 overflow-hidden"><span className="load-line block h-full w-1/4 rounded-full bg-area" /></span>}
+        <div className="relative w-full sm:w-72">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" maxLength={100} className="h-8 rounded-md border-border/90 bg-card pl-8 text-xs shadow-none" aria-label={`Search ${config.title}`} placeholder={config.searchPlaceholder ?? "Search"} value={state.search} onChange={(e) => update({ search: e.target.value })} />
+          <Input type="search" maxLength={100} className="h-8.5 rounded-lg bg-muted/50 pl-8 text-[13px] shadow-none focus-visible:bg-card" aria-label={`Search ${config.title}`} placeholder={config.searchPlaceholder ?? "Search"} value={state.search} onChange={(e) => update({ search: e.target.value })} />
         </div>
         {toolbar}
-        {own.isFetching && page && <Spinner className="text-muted-foreground" />}
+        
         {!embedded && (
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             <FilterBuilder filter={state.filter} columns={queryable} onChange={(filter) => update({ filter })} />
@@ -166,7 +168,7 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
               aria-label="Column search"
               aria-pressed={columnSearch}
               title={columnSearch ? "Hide column filters" : "Show column filters"}
-              className={cn(columnSearch && "border-primary/40 bg-accent/60 text-primary")}
+              className={cn(columnSearch && "border-area/40 bg-area/12 text-area")}
               onClick={() => {
                 if (columnSearch) update({ columnFilters: {} });
                 setColumnSearch(!columnSearch);
@@ -188,14 +190,14 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
         )}
       </div>
       {selectedIds.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-primary/20 bg-accent/70 px-4 py-2 text-sm">
-          <span className="inline-flex items-center rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">{selectedIds.length} selected</span>
+        <div className="flex flex-wrap items-center gap-2 tab-in border-b border-area/25 bg-area/10 px-4 py-2 text-sm">
+          <span className="inline-flex items-center rounded-full bg-area px-2.5 py-0.5 text-xs font-semibold text-area-contrast">{selectedIds.length} selected</span>
           {bulkActions.map((a) => <Button key={a.label} variant={a.destructive ? "destructive" : "outline"} size="sm" onClick={() => void Promise.resolve(a.onSelect(selectedIds)).then(() => setSelection({}), (e: unknown) => toast.error(messageOf(e)))}>{a.icon && <a.icon />}{a.label}</Button>)}
           <Button variant="ghost" size="sm" onClick={() => setSelection({})}>Clear selection</Button>
         </div>
       )}
       {error && !page ? <ErrorState error={error} onRetry={() => void own.refetch()} /> : (
-        <div className={cn("relative overflow-auto", embedded ? "max-h-96 min-h-28" : "max-h-[calc(100dvh-15rem)] min-h-32")} tabIndex={0} role="region" aria-label={`${config.title} table, scrollable`}>
+        <div className={cn("relative overflow-auto", embedded ? "max-h-96 min-h-28" : "max-h-[calc(100dvh-17.5rem)] min-h-32")} tabIndex={0} role="region" aria-label={`${config.title} table, scrollable`}>
           <DndContext id={`grid-${config.module}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => update({ columnOrder: reorder(state.columnOrder, e) })}>
             <table aria-busy={own.isFetching} className="border-separate border-spacing-0 text-sm" style={{ width: table.getTotalSize(), minWidth: "100%", tableLayout: "fixed" }}>
               <thead>
@@ -240,7 +242,7 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
                   </tr>
                 )}
               </thead>
-              <tbody className={cn("transition-opacity", own.isPlaceholderData && "opacity-60")}>
+              <tbody className={cn("transition-opacity", page && "fade-rows", own.isPlaceholderData && "opacity-60")}>
                 {waiting ? Array.from({ length: embedded ? 3 : 8 }, (_, i) => (
                   <tr key={i}>
                     {headers.map((h) => (
@@ -250,7 +252,7 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
                     ))}
                   </tr>
                 )) : table.getRowModel().rows.map((row, rowIndex) => (
-                  <tr key={row.id} aria-selected={hasSelect ? row.getIsSelected() : undefined} className="group">
+                  <tr key={row.id} aria-selected={hasSelect ? row.getIsSelected() : undefined} className="group" style={{ "--i": rowIndex } as CSSProperties}>
                     {row.getVisibleCells().map((cell) => {
                       const c = byKey.get(cell.column.id);
                       const isFirst = Boolean(c && config.onRowOpen && cell.column.id === firstVisibleDataKey);
@@ -261,7 +263,7 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
                           key={cell.id}
                           style={pinStyle(cell.column, 1)}
                           className={cn(
-                            "border-b border-border/70 bg-card transition-colors duration-100 group-hover:bg-[color-mix(in_srgb,var(--accent)_45%,var(--card))] group-aria-selected:bg-[color-mix(in_srgb,var(--accent)_70%,var(--card))]",
+                            "border-b border-border/70 bg-card transition-colors duration-100 group-hover:bg-[color-mix(in_srgb,var(--area)_5%,var(--card))] group-aria-selected:bg-[color-mix(in_srgb,var(--area)_12%,var(--card))]",
                             cell.column.id === ACTIONS ? "px-2 text-center" : cell.column.id === ROW_NUM ? "px-2 text-center text-xs text-muted-foreground tabular-nums" : cell.column.id === SELECT ? "px-3 text-center" : "truncate px-3 text-[13px]",
                             rowHeight[state.density],
                             isNumeric(c) && "text-right tabular-nums",
@@ -271,7 +273,7 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
                             : cell.column.id === SELECT ? <Checkbox aria-label="Select row" checked={row.getIsSelected()} onCheckedChange={(on) => row.toggleSelected(on)} />
                               : cell.column.id === ACTIONS ? <RowActionsCell row={row.original} actions={rowActions} onRowOpen={hasViewIcon ? config.onRowOpen : undefined} />
                                 : isFirst ? (
-                                  <button type="button" onClick={() => config.onRowOpen!(row.original)} className="max-w-full truncate rounded text-left font-semibold text-primary outline-none transition-colors hover:text-primary/80 hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                                  <button type="button" onClick={() => config.onRowOpen!(row.original)} className="max-w-full truncate rounded text-left font-semibold text-foreground outline-none transition-colors hover:text-area hover:underline group-hover:text-area focus-visible:ring-2 focus-visible:ring-ring">
                                     {content}
                                   </button>
                                 ) : content}
@@ -288,7 +290,7 @@ function Grid<R extends GridRow>({ config, data: given, loading, error: givenErr
             : <EmptyState title={config.empty?.title ?? "Nothing here yet"} description={config.empty?.description} action={config.empty?.action} />)}
         </div>
       )}
-      <Pagination state={state} total={total} pages={pages} update={update} />
+      <Pagination loading={waiting} state={state} total={total} pages={pages} update={update} />
       {error && page ? <p role="alert" className="border-t px-4 py-2 text-sm text-destructive">Could not refresh: {messageOf(error)}</p> : null}
     </section>
   );
@@ -322,13 +324,13 @@ function HeaderCell<R extends GridRow>({ header, multi, numeric }: { header: Hea
           disabled={!header.column.getCanSort()}
           onClick={header.column.getToggleSortingHandler()}
           title={header.column.getCanSort() ? "Sort. Hold Shift to sort by more than one column." : undefined}
-          className={cn("flex h-full w-full items-center gap-1.5 px-3 text-[13px] font-semibold text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:hover:text-foreground", numeric ? "flex-row-reverse justify-start" : "justify-start")}
+          className={cn("flex h-full w-full items-center gap-1.5 px-3 text-[13px] font-semibold text-foreground outline-none transition-colors hover:text-area focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:hover:text-foreground", numeric ? "flex-row-reverse justify-start" : "justify-start")}
         >
           <span className="truncate">{label}</span>
-          {direction === "asc" && <ArrowUp aria-hidden className="size-3.5 shrink-0 text-primary" />}
-          {direction === "desc" && <ArrowDown aria-hidden className="size-3.5 shrink-0 text-primary" />}
+          {direction === "asc" && <ArrowUp aria-hidden className="size-3.5 shrink-0 text-area" />}
+          {direction === "desc" && <ArrowDown aria-hidden className="size-3.5 shrink-0 text-area" />}
           {!direction && header.column.getCanSort() && <ArrowUpDown aria-hidden className="size-3 shrink-0 text-muted-foreground/50 opacity-0 transition-opacity group-hover/th:opacity-100" />}
-          {direction && multi && <span className="text-[10px] text-primary">{header.column.getSortIndex() + 1}</span>}
+          {direction && multi && <span className="text-[10px] text-area">{header.column.getSortIndex() + 1}</span>}
         </button>
       </div>
       <div
@@ -342,7 +344,7 @@ function HeaderCell<R extends GridRow>({ header, multi, numeric }: { header: Hea
         onMouseDown={resize}
         onTouchStart={resize}
         onKeyDown={(e) => { if (e.key === "ArrowLeft") nudge(-16); if (e.key === "ArrowRight") nudge(16); }}
-        className="absolute top-1.5 right-0 bottom-1.5 w-1 cursor-col-resize touch-none rounded bg-border opacity-0 outline-none group-hover/th:opacity-100 hover:bg-primary focus-visible:bg-primary focus-visible:opacity-100"
+        className="absolute top-1.5 right-0 bottom-1.5 w-1 cursor-col-resize touch-none rounded bg-border opacity-0 outline-none group-hover/th:opacity-100 hover:bg-area focus-visible:bg-area focus-visible:opacity-100"
       />
     </th>
   );
@@ -384,7 +386,7 @@ function ColumnSearch<R extends GridRow>({
         placeholder="Search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 min-w-0 flex-1 rounded-md border-border/90 bg-card px-2 text-xs shadow-none placeholder:text-muted-foreground/75"
+        className="h-8 min-w-0 flex-1 rounded-md border-border/90 bg-card px-2 text-xs shadow-none placeholder:text-muted-foreground"
       />
       <ColumnFilterPopover
         column={column}
@@ -399,13 +401,14 @@ function ColumnSearch<R extends GridRow>({
 function CellValue<R extends GridRow>({ column, row, session }: { column: GridColumn<R>; row: R; session: ReturnType<typeof useSession> }): ReactNode {
   if (column.render) return column.render(row);
   const value = row[column.key];
+  if (column.mark && value) return <span className="flex min-w-0 items-center gap-2.5">{column.mark === "person" ? <PersonMark name={String(value)} size="sm" /> : <ThingMark name={String(value)} />}<span className="truncate" title={String(value)}>{String(value)}</span></span>;
   if (value === null || value === undefined || value === "") return <><span aria-hidden className="text-muted-foreground/60">–</span><span className="sr-only">Empty</span></>;
   const { locale, timezone, currency } = session.school ?? {};
   switch (column.type) {
     case "date": return formatDate(String(value), locale);
     case "datetime": return formatDateTime(String(value), locale, timezone);
     case "money": return formatMoney(String(value), currency, locale);
-    case "boolean": return value ? "Yes" : "No";
+    case "boolean": return value ? <span className="inline-flex items-center gap-1.5"><Check aria-hidden className="size-3.5 text-success" />Yes</span> : <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Minus aria-hidden className="size-3.5" />No</span>;
     case "enum": return column.options?.find((o) => o.value === value)?.label ?? humanize(String(value));
     default: return <span title={String(value)}>{String(value)}</span>;
   }
@@ -436,7 +439,7 @@ function RowActionsCell<R extends GridRow>({
           onClick={() => onRowOpen(row)}
           aria-label="View"
           title="View"
-          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-area/12 hover:text-area focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Eye className="size-4" />
         </button>
@@ -452,7 +455,7 @@ function RowActionsCell<R extends GridRow>({
             title={a.label}
             className={cn(
               "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              a.destructive ? "hover:bg-destructive/10 hover:text-destructive" : "hover:bg-accent hover:text-foreground",
+              a.destructive ? "hover:bg-destructive/10 hover:text-destructive" : "hover:bg-area/12 hover:text-area",
             )}
           >
             <Icon className="size-4" />
@@ -486,7 +489,7 @@ function pageList(current: number, total: number): (number | "...")[] {
   items.push(total);
   return items;
 }
-function Pagination({ state, total, pages, update }: { state: GridState; total: number; pages: number; update: (p: Partial<GridState>) => void }) {
+function Pagination({ loading, state, total, pages, update }: { loading: boolean; state: GridState; total: number; pages: number; update: (p: Partial<GridState>) => void }) {
   const from = total ? (state.page - 1) * state.pageSize + 1 : 0;
   const to = Math.min(total, state.page * state.pageSize);
   const beyond = state.page > pages;
@@ -498,9 +501,9 @@ function Pagination({ state, total, pages, update }: { state: GridState; total: 
   }, [beyond, total, pages, update]);
   const items = pageList(state.page, pages);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/80 bg-card px-4 py-3 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-card px-4 py-2.5 text-xs text-muted-foreground">
       <span>
-        Total records: <strong className="font-semibold text-foreground tabular-nums">{total.toLocaleString("en-IN")}</strong>
+        {loading ? "Loading records" : <>Total records: <strong className="font-semibold text-foreground tabular-nums">{total.toLocaleString("en-IN")}</strong></>}
       </span>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
@@ -514,7 +517,7 @@ function Pagination({ state, total, pages, update }: { state: GridState; total: 
           />
         </div>
         <span aria-live="polite" className="tabular-nums">
-          {total ? `${from}–${to} of ${total.toLocaleString("en-IN")}` : "0 of 0"}
+          {total ? `${from}–${to} of ${total.toLocaleString("en-IN")}` : loading ? "" : "0 of 0"}
         </span>
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon-sm" aria-label="Previous page" disabled={state.page <= 1} onClick={() => update({ page: state.page - 1 })} className="size-7 rounded-md">

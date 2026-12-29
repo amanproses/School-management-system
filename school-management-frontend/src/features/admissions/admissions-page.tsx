@@ -13,6 +13,7 @@ import { FormModal, formSchema, type FieldGroup, type Values } from "@/component
 import { PageHeader } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Modal, ModalBody, ModalClose, ModalFooter } from "@/components/ui/modal";
+import { Stages } from "@/components/visual/stages";
 import { DocumentsPanel, Facts, type DocumentRow } from "@/features/records/panels";
 import { addressFields, addressOf, addressShape, asOptions, classField, parentLookup, personFields, personShape, relations, sessionField } from "@/features/records/people-fields";
 import { choice, optionalChoice, optionalEmail, optionalText, phoneText, requiredText } from "@/features/resources/schemas";
@@ -31,6 +32,7 @@ const createGroups: FieldGroup[] = [{ title: "Applying for", fields: [...groups[
 const createSchema = formSchema(z.object({ ...shape, status: choice("a status") }));
 const editSchema = formSchema(z.object(shape));
 const steps: Record<string, string> = { applied: "Mark as applied", under_review: "Start review", approved: "Approve", rejected: "Reject", withdrawn: "Withdraw" };
+const journey = ["enquiry", "applied", "under_review", "approved", "enrolled"];
 const noteSchema = (required: boolean) => formSchema(z.object({ note: required ? requiredText("a reason", 500) : optionalText(500) }));
 const enrolSchema = formSchema(z.object({ sectionId: choice("a section"), rollNumber: optionalText(20), admissionNumber: optionalText(30), parentId: optionalChoice }));
 
@@ -48,7 +50,8 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
     <Modal size="lg" title={a?.fullName ?? "Application"} badge={a && <StatusBadge status={a.status} />} description={a ? `${a.applicationNumber} · ${a.className} · ${a.sessionName}` : "Loading details"} onClose={onClose}>
       {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !a ? <ModalBody><FormSkeleton rows={6} /></ModalBody> : (
         <>
-        <ModalBody className="space-y-4 px-0 pt-1">
+        <ModalBody className="space-y-4 px-2 py-0 pb-5">
+          {journey.includes(a.status) && <Stages steps={journey.map(humanize)} at={a.status === "enrolled" ? journey.length : journey.indexOf(a.status)} className="-mx-2 border-b bg-area/5" />}
           <Facts items={[["Date of birth", formatDate(a.dateOfBirth)], ["Gender", a.gender && humanize(a.gender)], ["Guardian", `${a.guardianName} (${humanize(a.guardianRelation).toLowerCase()})`], ["Guardian phone", a.guardianPhone], ["Guardian email", a.guardianEmail], ["Address", addressOf(a)], ["Previous school", a.previousSchool], ["Notes", a.notes], ["Review note", a.reviewNote], ["Received", formatDateTime(a.createdAt)]]} />
           <div className="px-4"><DocumentsPanel documents={a.documents} category="student_document" canEdit={!a.studentId && can("admission.create")} onAdd={async (b) => { await api.post(`/admissions/${id}/documents`, b); await refresh(); }} onRemove={can("student.documents") ? async (d) => { await api.delete(`/students/documents/${d}`); await refresh(); } : undefined} /></div>
         </ModalBody>
@@ -75,7 +78,7 @@ export function AdmissionsPage() {
   const [open, setOpen] = useState<string>();
   const config = useMemo<GridConfig<GridRow>>(() => ({
     module: "admissions", title: "Admissions", endpoint: "/admissions", defaultSort: "createdAt:desc", onRowOpen: (r) => setOpen(r.id), empty: { title: "No applications yet", description: "Record an enquiry when a family contacts the school." },
-    columns: [{ key: "fullName", header: "Applicant", type: "text", width: 200, pinned: "start" }, { key: "status", header: "Status", type: "enum", width: 130, options: asOptions(["enquiry", "applied", "under_review", "approved", "rejected", "withdrawn", "enrolled"]), render: (r) => <StatusBadge status={String(r.status)} /> }, { key: "className", header: "Class", type: "text", width: 120 }, { key: "sessionName", header: "Session", type: "text", width: 110 }, { key: "guardianName", header: "Guardian", type: "text", width: 180 }, { key: "guardianPhone", header: "Guardian phone", type: "text", width: 160 }, { key: "applicationNumber", header: "Application no.", type: "text", width: 140 }, { key: "createdAt", header: "Received", type: "datetime", width: 180 }],
+    columns: [{ key: "fullName", header: "Applicant", type: "text", width: 200, pinned: "start", mark: "person" }, { key: "status", header: "Status", type: "enum", width: 130, options: asOptions(["enquiry", "applied", "under_review", "approved", "rejected", "withdrawn", "enrolled"]), render: (r) => <StatusBadge status={String(r.status)} /> }, { key: "className", header: "Class", type: "text", width: 120 }, { key: "sessionName", header: "Session", type: "text", width: 110 }, { key: "guardianName", header: "Guardian", type: "text", width: 180 }, { key: "guardianPhone", header: "Guardian phone", type: "text", width: 160 }, { key: "applicationNumber", header: "Application no.", type: "text", width: 140 }, { key: "createdAt", header: "Received", type: "datetime", width: 180 }],
   }), []);
   return (
     <>

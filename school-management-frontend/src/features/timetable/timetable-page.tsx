@@ -13,6 +13,7 @@ import type { GridRow } from "@/components/data-grid/types";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { tintOf } from "@/components/visual/person";
 import { sectionLabel, teacherLookup } from "@/features/records/people-fields";
 import { ResourcePage, type Resource } from "@/features/resources/resource-page";
 import { choice, optionalChoice, requiredText, requiredTime } from "@/features/resources/schemas";
@@ -56,27 +57,29 @@ function LessonModal({ slot, view, classId, sessionId, onClose }: { slot: Slot; 
 function WeekGrid({ week, view, onEdit }: { week: Week; view: View; onEdit?: (slot: Slot) => void }) {
   const last = Math.max(onEdit ? 6 : 5, ...week.entries.map((e) => e.dayOfWeek));
   const days = DAYS.slice(0, last);
-  const [day, setDay] = useState(() => Math.min(((new Date().getDay() + 6) % 7) + 1, last));
+  const today = ((new Date().getDay() + 6) % 7) + 1;
+  const [day, setDay] = useState(() => Math.min(today, last));
   const find = (d: number, p: Period) => week.entries.find((e) => e.dayOfWeek === d && e.periodId === p.id);
   const cell = (d: number, period: Period, compact: boolean) => {
     const lesson = find(d, period);
     const details = lesson && [view.kind !== "section" && `${lesson.section.class.name} – ${lesson.section.name}`, view.kind !== "teacher" && lesson.employee?.fullName, view.kind !== "room" && lesson.room?.name].filter(Boolean).join(", ");
-    const body = lesson && <><span className="block text-sm font-medium">{lesson.subject.name}</span><span className="block text-xs text-muted-foreground">{details}</span></>;
+    // The same subject has the same colour all week, so its pattern is easy to see.
+    const body = lesson && <span data-area={tintOf(lesson.subject.name)} className="block h-full rounded-lg border-l-3 border-area bg-area/10 px-2.5 py-1.5 transition-colors group-hover/lesson:bg-area/18"><span className="block text-[13px] leading-snug font-semibold">{lesson.subject.name}</span><span className="mt-0.5 block text-xs text-muted-foreground">{details}</span></span>;
     if (!onEdit) return body ?? <span className="text-xs text-muted-foreground">{compact ? "Free" : ""}</span>;
-    return <button type="button" aria-label={`${lesson ? `Edit ${lesson.subject.name}` : "Add lesson"}, ${DAYS[d - 1]}, ${period.name}`} onClick={() => onEdit({ day: d, period, lesson })} className={cn("w-full rounded-md p-1.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring", !lesson && "flex min-h-9 items-center justify-center text-muted-foreground")}>{body ?? <Plus aria-hidden className="size-3.5" />}</button>;
+    return <button type="button" aria-label={`${lesson ? `Edit ${lesson.subject.name}` : "Add lesson"}, ${DAYS[d - 1]}, ${period.name}`} onClick={() => onEdit({ day: d, period, lesson })} className={cn("group/lesson h-full w-full rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", !lesson && "flex min-h-12 items-center justify-center border border-dashed border-transparent text-muted-foreground transition-colors hover:border-area/50 hover:bg-area/7 hover:text-area")}>{body ?? <Plus aria-hidden className="size-3.5" />}</button>;
   };
   const time = (p: Period) => <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{clock(p.startsAt)} to {clock(p.endsAt)}</span>;
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
-        <table className="w-full table-fixed border-collapse text-left">
-          <thead><tr className="border-b bg-muted/50 text-xs font-medium text-secondary-foreground"><th scope="col" className="w-32 px-3 py-2">Period</th>{days.map((d) => <th key={d} scope="col" className="border-l px-3 py-2">{d}</th>)}</tr></thead>
-          <tbody>{week.periods.map((p) => <tr key={p.id} className="border-b align-top last:border-0"><th scope="row" className="px-3 py-2 text-sm font-medium">{p.name}<br />{time(p)}</th>{p.isBreak ? <td colSpan={days.length} className="border-l bg-muted/40 px-3 py-2 text-center align-middle text-xs text-muted-foreground">{p.name}</td> : days.map((d, i) => <td key={d} className={cn("border-l", onEdit ? "p-1" : "px-3 py-2")}>{cell(i + 1, p, false)}</td>)}</tr>)}</tbody>
+      <div className="erp-card hidden overflow-x-auto rounded-xl md:block">
+        <table className="w-full min-w-[46rem] table-fixed border-collapse text-left">
+          <thead><tr className="border-b bg-area/7 text-[13px] font-semibold"><th scope="col" className="w-32 px-3 py-2.5">Period</th>{days.map((d, i) => <th key={d} scope="col" aria-current={i + 1 === today ? "date" : undefined} className={cn("border-l px-3 py-2.5", i + 1 === today && "bg-area text-area-contrast")}>{d}</th>)}</tr></thead>
+          <tbody>{week.periods.map((p) => <tr key={p.id} className="border-b align-top last:border-0"><th scope="row" className="px-3 py-2.5 text-sm font-semibold">{p.name}<br />{time(p)}</th>{p.isBreak ? <td colSpan={days.length} className="border-l bg-[repeating-linear-gradient(135deg,var(--muted)_0_6px,transparent_6px_12px)] px-3 py-2 text-center align-middle text-xs font-medium text-muted-foreground">{p.name}</td> : days.map((d, i) => <td key={d} className={cn("h-px border-l p-1", i + 1 === today && "bg-area/4")}>{cell(i + 1, p, false)}</td>)}</tr>)}</tbody>
         </table>
       </div>
       <div className="space-y-3 md:hidden">
         <Pick label="Day" value={String(day)} options={days.map((d, i) => ({ value: String(i + 1), label: d }))} onChange={(v) => setDay(Number(v))} />
-        <ul className="divide-y rounded-lg border bg-card">{week.periods.map((p) => <li key={p.id} className="flex items-start gap-3 px-3 py-2"><span className="w-28 shrink-0 text-sm font-medium">{p.name}<br />{time(p)}</span><div className="min-w-0 flex-1">{p.isBreak ? <StatusBadge status="break" label="Break" /> : cell(day, p, true)}</div></li>)}</ul>
+        <ul className="erp-card divide-y rounded-xl">{week.periods.map((p) => <li key={p.id} className="flex items-start gap-3 px-3 py-2"><span className="w-28 shrink-0 text-sm font-medium">{p.name}<br />{time(p)}</span><div className="min-w-0 flex-1">{p.isBreak ? <StatusBadge status="break" label="Break" /> : cell(day, p, true)}</div></li>)}</ul>
       </div>
     </>
   );
@@ -105,7 +108,7 @@ function WeekTab() {
   if (!kinds.length) return <EmptyState title="No timetable to show" description="It appears once a class is assigned." />;
   return (
     <div className="space-y-3">
-      {(kinds.length > 1 || list.length > 1) && <div className="grid max-w-xl gap-3 sm:grid-cols-2">{kinds.length > 1 && <Pick label="Show" value={kind} options={kinds} onChange={(v) => { setKind(v); setId(""); }} />}{(kind !== "mine" || list.length > 1) && <Pick label={kind === "mine" ? "Child" : kinds.find((k) => k.value === kind)!.label} value={item?.value ?? ""} options={list} onChange={setId} />}</div>}
+      {(kinds.length > 1 || list.length > 1) && <div className="erp-card grid max-w-xl gap-3 rounded-xl p-3 sm:grid-cols-2">{kinds.length > 1 && <Pick label="Show" value={kind} options={kinds} onChange={(v) => { setKind(v); setId(""); }} />}{(kind !== "mine" || list.length > 1) && <Pick label={kind === "mine" ? "Child" : kinds.find((k) => k.value === kind)!.label} value={item?.value ?? ""} options={list} onChange={setId} />}</div>}
       {!view ? <EmptyState title={`Choose a ${kind}`} description="Its week is shown here." /> : !week.data ? <FormSkeleton rows={6} /> : !week.data.session ? <EmptyState title="No current session" description="Set the current session under Sessions first." /> : !week.data.periods.length ? <EmptyState title="No periods yet" description={can("timetable.manage") ? "Add the periods of the school day first." : "The school has not published a timetable yet."} />
         : <WeekGrid key={view.id} week={week.data} view={view} onEdit={kind === "section" && classId && can("timetable.manage") ? setSlot : undefined} />}
       {slot && view && classId && week.data?.session && <LessonModal slot={slot} view={view} classId={classId} sessionId={week.data.session.id} onClose={() => setSlot(undefined)} />}

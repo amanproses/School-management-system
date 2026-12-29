@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Ellipsis, KeyRound, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
+import { ArrowLeftRight, Ellipsis, GraduationCap, HeartPulse, History, KeyRound, LogOut, Pencil, Trash2, UserPlus, UserRound, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,6 +10,8 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormSkeleton, PageSkeleton } from "@/components/feedback/loaders";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/states";
 import { FormModal, formSchema, type Values } from "@/components/forms/record-form";
+import { PageHeader } from "@/components/layout/page";
+import { PersonMark, ThingMark } from "@/components/visual/person";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -39,9 +41,9 @@ function ActivityList({ id }: { id: string }) {
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!data) return <div className="p-4"><FormSkeleton /></div>;
   if (!data.length) return <EmptyState title="No activity yet" className="py-8" />;
-  return <ol className="divide-y">{data.map((a) => {
+  return <ol className="px-4 py-4">{data.map((a) => {
     const fields = a.before && a.after ? Object.keys(a.after).filter((k) => !/Id$|^id$|^fullName$/.test(k)) : [];
-    return <li key={a.id} className="flex flex-wrap justify-between gap-x-4 px-4 py-2.5 text-sm"><span><span className="font-medium">{humanize(a.action.replace(".", ": ").replaceAll("_", " "))}</span>{fields.length > 0 && <span className="text-muted-foreground"> ({fields.map((f) => humanize(f.replace(/([A-Z])/g, " $1").toLowerCase())).join(", ")})</span>}</span><span className="text-xs text-muted-foreground">{a.userName ? `${a.userName}, ` : ""}{formatDateTime(a.createdAt)}</span></li>;
+    return <li key={a.id} className="relative flex flex-wrap justify-between gap-x-4 border-l-2 border-border pb-4 pl-5 text-sm before:absolute before:top-1 before:-left-[7px] before:size-3 before:rounded-full before:border-2 before:border-card before:bg-area last:border-transparent last:pb-0"><span><span className="font-medium">{humanize(a.action.replace(".", ": ").replaceAll("_", " "))}</span>{fields.length > 0 && <span className="text-muted-foreground"> ({fields.map((f) => humanize(f.replace(/([A-Z])/g, " $1").toLowerCase())).join(", ")})</span>}</span><span className="text-xs text-muted-foreground">{a.userName ? `${a.userName}, ` : ""}{formatDateTime(a.createdAt)}</span></li>;
   })}</ol>;
 }
 type Open = "edit" | "section" | "leave" | "account" | "link" | "archive";
@@ -66,28 +68,31 @@ export function StudentProfile({ id }: { id: string }) {
   const menu = actions.filter((a) => a.show);
   return (
     <>
-      <header className="mb-4 flex flex-wrap items-center gap-4">
-        <PhotoEditor name={s.fullName} fileId={s.photoFileId} canEdit={can("student.update")} onSave={async (photoFileId) => { await api.patch(`/students/${id}`, { photoFileId }); await refresh(); }} />
-        <div className="min-w-0 flex-1"><h1 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">{s.fullName}<StatusBadge status={s.status} /></h1><p className="text-sm text-muted-foreground">{[s.admissionNumber, current && `${current.class.name} – ${current.section.name}`, current?.rollNumber && `Roll no. ${current.rollNumber}`].filter(Boolean).join(" · ")}</p></div>
-        <div className="flex gap-2">{can("student.update") && <Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button>}
+      <PageHeader title={s.fullName} badge={<StatusBadge status={s.status} />} description={[s.admissionNumber, current && `${current.class.name} – ${current.section.name}`, current?.rollNumber && `Roll no. ${current.rollNumber}`].filter(Boolean).join(" · ")}
+        media={<PhotoEditor name={s.fullName} fileId={s.photoFileId} canEdit={can("student.update")} onSave={async (photoFileId) => { await api.patch(`/students/${id}`, { photoFileId }); await refresh(); }} />}
+        actions={<>{can("student.update") && <Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button>}
           {menu.length > 0 && <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-sm" variant="outline" aria-label="More actions" />}><Ellipsis /></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-52">{menu.map((a) => <DropdownMenuItem key={a.key} variant={a.destructive ? "destructive" : "default"} onClick={() => setOpen(a.key)}><a.icon /> {a.label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>}
-        </div>
-      </header>
+        </>} />
       <Tabs defaultValue="overview">
         <TabsList className="max-w-full justify-start overflow-x-auto"><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="academic">Academic history</TabsTrigger>{can("attendance.view") && <TabsTrigger value="attendance">Attendance</TabsTrigger>}{can("exam.view") && <TabsTrigger value="results">Results</TabsTrigger>}{can("fee.view") && <TabsTrigger value="fees">Fees</TabsTrigger>}{can("transport.view") && <TabsTrigger value="transport">Transport</TabsTrigger>}{(portal || can("parent.view")) && <TabsTrigger value="parents">Parents</TabsTrigger>}{(portal || can("student.documents")) && <TabsTrigger value="documents">Documents</TabsTrigger>}{can("audit.view") && <TabsTrigger value="activity">Activity</TabsTrigger>}</TabsList>
-        <TabsContent value="overview" className="space-y-4">
-          <Panel title="Personal"><Facts items={[["Gender", s.gender && humanize(s.gender)], ["Date of birth", formatDate(s.dateOfBirth)], ["Blood group", s.bloodGroup as string], ["Nationality", s.nationality as string], ["Phone", s.phone as string], ["Email", s.email], ["Address", addressOf(s)], ["Medical notes", s.medicalNotes as string]]} /></Panel>
-          <Panel title="Admission"><Facts items={[["Admission number", s.admissionNumber], ["Admitted on", formatDate(s.admittedOn)], ["Previous school", s.previousSchool as string], ["Left on", formatDate(s.leftOn)], ["Reason for leaving", s.leavingReason as string]]} /></Panel>
-          {s.account && <Panel title="Portal account"><Facts items={[["Email", s.account.email], ["Status", <StatusBadge key="s" status={s.account.status} />], ["Last sign-in", formatDateTime(s.account.lastLoginAt) || "Never"]]} /></Panel>}
+        <TabsContent value="overview" className="grid items-start gap-4 lg:grid-cols-3">
+          <div className="min-w-0 space-y-4 lg:col-span-2">
+            <Panel title="Personal" icon={UserRound}><Facts items={[["Gender", s.gender && humanize(s.gender)], ["Date of birth", formatDate(s.dateOfBirth)], ["Blood group", s.bloodGroup as string], ["Nationality", s.nationality as string], ["Phone", s.phone as string], ["Email", s.email], ["Address", addressOf(s)]]} /></Panel>
+            {Boolean(s.medicalNotes) && <Panel title="Medical notes" icon={HeartPulse}><p className="px-4 py-4 text-sm leading-relaxed whitespace-pre-wrap">{s.medicalNotes as string}</p></Panel>}
+          </div>
+          <div className="min-w-0 space-y-4">
+            <Panel title="Admission" icon={GraduationCap}><Facts items={[["Admission number", s.admissionNumber], ["Admitted on", formatDate(s.admittedOn)], ["Previous school", s.previousSchool as string], ["Left on", formatDate(s.leftOn)], ["Reason for leaving", s.leavingReason as string]]} /></Panel>
+            {s.account && <Panel title="Portal account" icon={KeyRound}><Facts items={[["Email", s.account.email], ["Status", <StatusBadge key="s" status={s.account.status} />], ["Last sign-in", formatDateTime(s.account.lastLoginAt) || "Never"]]} /></Panel>}
+          </div>
         </TabsContent>
-        <TabsContent value="academic"><Panel title="Academic history"><ul className="divide-y">{s.enrollments.map((e) => <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"><span><span className="font-medium">{e.session.name}</span> · {e.class.name} – {e.section.name}{e.rollNumber && ` · Roll no. ${e.rollNumber}`}</span><span className="flex items-center gap-2 text-xs text-muted-foreground">{formatDate(e.enrolledOn)}{e.endedOn && ` to ${formatDate(e.endedOn)}`}<StatusBadge status={e.status} /></span></li>)}</ul></Panel></TabsContent>
+        <TabsContent value="academic"><Panel title="Academic history" icon={History}><ul className="sheet-rows divide-y">{s.enrollments.map((e) => <li key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm"><ThingMark name={e.class.name} className="size-9 text-xs" /><span className="min-w-0 flex-1"><span className="block font-semibold">{e.class.name} – {e.section.name}</span><span className="text-xs text-muted-foreground">{e.session.name}{e.rollNumber && ` · Roll no. ${e.rollNumber}`}</span></span><span className="flex items-center gap-2 text-xs text-muted-foreground">{formatDate(e.enrolledOn)}{e.endedOn && ` to ${formatDate(e.endedOn)}`}<StatusBadge status={e.status} /></span></li>)}</ul></Panel></TabsContent>
         <TabsContent value="attendance"><StudentAttendanceSummary studentId={id} /></TabsContent>
         <TabsContent value="results"><StudentResults studentId={id} /></TabsContent>
         <TabsContent value="fees"><StudentAccount studentId={id} /></TabsContent>
         <TabsContent value="transport"><StudentTransportCard studentId={id} /></TabsContent>
-        <TabsContent value="parents"><Panel title="Parents and guardians" actions={can("parent.manage") && <Button size="sm" variant="outline" onClick={() => setOpen("link")}><UserPlus /> Link parent</Button>}><ul className="divide-y">{s.parents.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"><span className="min-w-0">{can("parent.view") ? <Link href={`/app/parents?open=${p.parent.id}`} className="font-medium text-primary hover:underline">{p.parent.name}</Link> : <span className="font-medium">{p.parent.name}</span>}<span className="block text-xs text-muted-foreground">{[humanize(p.relation), p.parent.phone, p.parent.email].filter(Boolean).join(" · ")}</span></span><span className="flex items-center gap-2">{p.isPrimary && <StatusBadge status="primary" label="Primary contact" />}{can("parent.manage") && s.parents.length > 1 && <Button size="sm" variant="ghost" onClick={() => setUnlinking(p)}>Remove</Button>}</span></li>)}</ul></Panel></TabsContent>
+        <TabsContent value="parents"><Panel title="Parents and guardians" icon={UsersRound} actions={can("parent.manage") && <Button size="sm" variant="outline" onClick={() => setOpen("link")}><UserPlus /> Link parent</Button>}><ul className="sheet-rows divide-y">{s.parents.map((p) => <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm"><PersonMark name={p.parent.name} /><span className="min-w-0 flex-1">{can("parent.view") ? <Link href={`/app/parents?open=${p.parent.id}`} className="font-semibold text-area hover:underline">{p.parent.name}</Link> : <span className="font-medium">{p.parent.name}</span>}<span className="block text-xs text-muted-foreground">{[humanize(p.relation), p.parent.phone, p.parent.email].filter(Boolean).join(" · ")}</span></span><span className="flex items-center gap-2">{p.isPrimary && <StatusBadge status="primary" label="Primary contact" />}{can("parent.manage") && s.parents.length > 1 && <Button size="sm" variant="ghost" onClick={() => setUnlinking(p)}>Remove</Button>}</span></li>)}</ul></Panel></TabsContent>
         <TabsContent value="documents"><DocumentsPanel documents={s.documents} category="student_document" canEdit={can("student.documents")} onAdd={async (b) => { await api.post(`/students/${id}/documents`, b); await refresh(); }} onRemove={async (d) => { await api.delete(`/students/documents/${d}`); await refresh(); }} /></TabsContent>
-        <TabsContent value="activity"><Panel title="Activity"><ActivityList id={id} /></Panel></TabsContent>
+        <TabsContent value="activity"><Panel title="Activity" icon={History}><ActivityList id={id} /></Panel></TabsContent>
       </Tabs>
       {open === "edit" && <EditStudentModal student={s} onClose={close} onDone={refresh} />}
       {open === "section" && current && <FormModal title="Change section" description="Corrects the class or section in the current session. To move to the next year, use Promote." groups={[{ fields: [sectionField, { name: "rollNumber", label: "Roll number" }] }]} schema={placementSchema} defaults={{ sectionId: current.sectionId, rollNumber: current.rollNumber }} submitLabel="Save changes" onClose={close} onSubmit={async (v) => { await api.put(`/students/${id}/section`, v); toast.success("Section changed"); await refresh(); }} />}

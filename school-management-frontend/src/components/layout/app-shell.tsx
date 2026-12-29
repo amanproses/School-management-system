@@ -1,9 +1,9 @@
 "use client";
 import { motion } from "framer-motion";
-import { ChevronRight, GraduationCap, LogOut, Menu, PanelLeft, Sparkles, UserRound } from "lucide-react";
-import Link from "next/link";
+import { ChevronDown, ChevronRight, GraduationCap, LogOut, Menu, PanelLeft, Sparkles, UserRound } from "lucide-react";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { humanize, initials } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { CommandSearch } from "./command-search";
-import { platformNavigation, schoolNavigation, visibleNavigation } from "./navigation";
+import { closestHref, placeOf, platformNavigation, schoolNavigation, visibleNavigation } from "./navigation";
 import { NotificationBell } from "./notification-bell";
 import { SubscriptionBanner } from "./subscription-banner";
 import { ThemeToggle } from "./theme-toggle";
@@ -23,114 +23,103 @@ import { ThemeToggle } from "./theme-toggle";
 const KEY = "sms.sidebar";
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
-function setCollapsed(value: boolean) {
-  localStorage.setItem(KEY, value ? "collapsed" : "open");
+const CLOSED_KEY = "sms.sidebar.closed";
+function remember(key: string, value: string) {
+  localStorage.setItem(key, value);
   listeners.forEach((fn) => fn());
 }
+const setCollapsed = (value: boolean) => remember(KEY, value ? "collapsed" : "open");
+const setClosed = (labels: string[]) => remember(CLOSED_KEY, labels.filter(Boolean).join("|"));
 
 function Brand({ collapsed }: { collapsed?: boolean }) {
   const { school } = useSession();
   return (
-    <div className="flex h-15 shrink-0 items-center gap-3 border-b border-sidebar-border px-3.5">
+    <div className="flex h-15 shrink-0 items-center gap-3 border-b border-sidebar-border px-4">
       {school?.logoFileId ? (
         // Private file behind the session cookie, so the image optimizer cannot fetch it.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={fileUrl(school.logoFileId)} alt="" className="size-8 shrink-0 rounded-lg border border-border object-contain bg-white p-0.5" />
+        <img src={fileUrl(school.logoFileId)} alt="" className="size-9 shrink-0 rounded-lg bg-white object-contain p-0.5" />
       ) : (
-        <span className="brand-gradient flex size-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm shadow-primary/25">
-          <GraduationCap className="size-4.5" />
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-marigold text-[#16214d]">
+          <GraduationCap className="size-5" />
         </span>
       )}
       {!collapsed && (
         <div className="min-w-0">
-          <span className="block truncate text-sm font-bold tracking-tight text-foreground">
-            {school?.name ?? "PreSkool Platform"}
-          </span>
-          <span className="block truncate text-[11px] font-medium text-muted-foreground">
-            {school ? "Campus ERP" : "Administration"}
-          </span>
+          <span className="block truncate font-heading text-sm font-semibold text-white">{school?.name ?? "PreSkool Platform"}</span>
+          <span className="block truncate text-[11px] text-sidebar-foreground/85">{school ? "School workspace" : "Administration"}</span>
         </div>
       )}
     </div>
   );
 }
 
+/** Shows that a page is on its way, when it takes long enough to notice. */
+function NavPending() {
+  const { pending } = useLinkStatus();
+  return <span aria-hidden className={cn("ml-auto size-1.5 shrink-0 rounded-full bg-marigold opacity-0 transition-opacity delay-150", pending && "animate-pulse opacity-100")} />;
+}
+
 function NavLinks({ collapsed, onNavigate, layoutPrefix = "desktop" }: { collapsed?: boolean; onNavigate?: () => void; layoutPrefix?: string }) {
   const session = useSession();
   const pathname = usePathname();
+  const nav = useRef<HTMLElement>(null);
+  const closed = useSyncExternalStore(subscribe, () => localStorage.getItem(CLOSED_KEY) ?? "", () => "").split("|");
   const groups = visibleNavigation(session.user.userType === "platform" ? platformNavigation : schoolNavigation, session.can);
-  // Some screens sit below another one, such as /app/staff/leave. Only the closest match is highlighted.
-  const current = groups
-    .flatMap((g) => g.items.map((i) => i.href))
-    .filter((h) => pathname === h || (h !== "/app" && pathname.startsWith(`${h}/`)))
-    .sort((a, b) => b.length - a.length)[0];
+  const current = closestHref(groups.flatMap((g) => g.items.map((i) => i.href)), pathname);
+  // The menu is longer than most screens, so the open page is brought into view.
+  useEffect(() => { nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" }); }, [current]);
+  const toggle = (label: string) => setClosed(closed.includes(label) ? closed.filter((l) => l !== label) : [...closed, label]);
 
   return (
-    <nav aria-label="Main" className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
-      {groups.map((group, i) => (
-        <div key={group.label ?? i}>
-          {group.label && (
-            collapsed ? (
-              <div className="mx-2 mb-2 border-t border-sidebar-border" />
-            ) : (
-              <p className="px-2.5 pb-1.5 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
+    <nav ref={nav} aria-label="Main" className="flex-1 space-y-3.5 overflow-y-auto px-3 py-3.5">
+      {groups.map((group, i) => {
+        const shut = Boolean(!collapsed && group.label && closed.includes(group.label));
+        return (
+          <div key={group.label ?? i} data-area={group.area}>
+            {group.label && (collapsed ? <div className="mx-2 mb-2 border-t border-sidebar-border" /> : (
+              <button type="button" aria-expanded={!shut} onClick={() => toggle(group.label!)} className="group/label mb-1 flex w-full items-center gap-2 rounded-md px-2.5 py-1 text-left text-xs font-medium text-sidebar-foreground/80 outline-none transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+                <span aria-hidden className="h-3 w-0.5 rounded-full bg-area" />
                 {group.label}
-              </p>
-            )
-          )}
-          <ul className="space-y-0.5">
-            {group.items.map((item) => {
-              const active = item.href === current;
-              const link = (
-                <Link
-                  href={item.href}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  aria-label={collapsed ? item.label : undefined}
-                  className={cn(
-                    "group relative flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
-                    collapsed && "justify-center px-0",
-                    active
-                      ? "font-semibold text-sidebar-accent-foreground"
-                      : "font-medium text-sidebar-foreground hover:bg-muted/70 hover:text-foreground",
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId={`nav-active-${layoutPrefix}`}
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 -z-0 rounded-xl bg-sidebar-accent shadow-2xs ring-1 ring-primary/15"
-                    />
-                  )}
-                  {active && !collapsed && (
-                    <span aria-hidden className="absolute left-0 h-5 w-1 rounded-r-full bg-primary" />
-                  )}
-                  <item.icon
-                    aria-hidden
-                    className={cn(
-                      "relative z-10 size-4 shrink-0 transition-transform duration-150 group-hover:scale-105",
-                      active ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
-                    )}
-                  />
-                  {!collapsed && <span className="relative truncate">{item.label}</span>}
-                </Link>
-              );
-              return (
-                <li key={item.href}>
-                  {collapsed ? (
-                    <Tooltip>
-                      <TooltipTrigger render={link} />
-                      <TooltipContent side="right">{item.label}</TooltipContent>
-                    </Tooltip>
-                  ) : (
-                    link
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+                <ChevronDown aria-hidden className={cn("ml-auto size-3.5 opacity-50 transition-transform duration-200 group-hover/label:opacity-100", shut && "-rotate-90")} />
+              </button>
+            ))}
+            {!shut && (
+              <ul className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = item.href === current;
+                  const link = (
+                    <Link
+                      href={item.href}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      aria-label={collapsed ? item.label : undefined}
+                      className={cn(
+                        "group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                        collapsed && "justify-center px-0",
+                        active ? "font-semibold text-sidebar-accent-foreground" : "font-medium text-sidebar-foreground hover:bg-white/6 hover:text-white",
+                      )}
+                    >
+                      {active && (
+                        <motion.span layoutId={`nav-active-${layoutPrefix}`} transition={{ type: "spring", stiffness: 420, damping: 36 }} className="absolute inset-0 rounded-lg bg-sidebar-accent">
+                          <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-marigold" />
+                        </motion.span>
+                      )}
+                      <item.icon aria-hidden className="relative size-[17px] shrink-0 text-area transition-transform duration-200 group-hover:scale-110" />
+                      {!collapsed && <><span className="relative truncate">{item.label}</span><NavPending /></>}
+                    </Link>
+                  );
+                  return (
+                    <li key={item.href}>
+                      {collapsed ? <Tooltip><TooltipTrigger render={link} /><TooltipContent side="right">{item.label}</TooltipContent></Tooltip> : link}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -180,13 +169,13 @@ function ProfileMenu() {
           <Button
             variant="ghost"
             size="icon"
-            className="rounded-full ring-2 ring-primary/15 transition-all hover:ring-primary/40"
+            className="rounded-full ring-2 ring-marigold/50 transition-all hover:ring-marigold"
           />
         }
       >
         <span className="sr-only">Account menu</span>
         <Avatar aria-hidden className="size-8">
-          <AvatarFallback className="brand-gradient text-xs font-semibold text-white">
+          <AvatarFallback className="bg-ink text-xs font-semibold text-white dark:bg-marigold dark:text-[#18181b]">
             {initials(user.name)}
           </AvatarFallback>
         </Avatar>
@@ -224,6 +213,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const collapsed = useSyncExternalStore(subscribe, () => localStorage.getItem(KEY) === "collapsed", () => false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const { area } = placeOf(pathname);
+  // On the body, so that dialogs and menus outside this tree get the colour too.
+  useEffect(() => { document.body.dataset.area = area; return () => { delete document.body.dataset.area; }; }, [area]);
   return (
     <div className="flex min-h-dvh">
       <a
@@ -236,9 +228,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Desktop Sidebar */}
       <motion.aside
         initial={false}
-        animate={{ width: collapsed ? 68 : 244 }}
+        animate={{ width: collapsed ? 68 : 252 }}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className="sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar shadow-xs md:flex"
+        className="sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden bg-sidebar on-ink squared md:flex"
       >
         <Brand collapsed={collapsed} />
         <NavLinks collapsed={collapsed} layoutPrefix="desktop" />
@@ -246,7 +238,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile Navigation Drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent className="w-72 gap-0 border-sidebar-border bg-sidebar p-0">
+        <SheetContent className="on-ink squared w-72 gap-0 border-sidebar-border bg-sidebar p-0 [&_[data-slot=sheet-close]]:text-white">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <Brand />
           <NavLinks onNavigate={() => setMobileOpen(false)} layoutPrefix="mobile" />
@@ -287,10 +279,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           id="content"
           tabIndex={-1}
           key={pathname}
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="min-w-0 flex-1 p-3 outline-none sm:p-4 md:p-6"
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto w-full max-w-[1720px] min-w-0 flex-1 p-3 outline-none sm:p-4 md:p-5"
         >
           {children}
         </motion.main>

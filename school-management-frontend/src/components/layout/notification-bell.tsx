@@ -58,14 +58,14 @@ export function NotificationBell() {
         {unread > 0 && (
           <span
             aria-hidden
-            className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-sm ring-2 ring-card"
+            className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-marigold px-1 text-[10px] font-bold text-ink ring-2 ring-card"
           >
             {unread > 9 ? "9+" : unread}
           </span>
         )}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-84 overflow-hidden rounded-xl p-0 shadow-xl">
-        <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2.5">
+        <div className="flex items-center justify-between border-b px-4 py-3">
           <span className="text-sm font-semibold">
             Notifications{unread > 0 ? ` (${unread})` : ""}
           </span>
@@ -76,7 +76,7 @@ export function NotificationBell() {
           )}
         </div>
         {items.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">You are all caught up.</p>
+          <div className="flex flex-col items-center gap-3 px-4 py-9"><span aria-hidden className="flex size-11 items-center justify-center rounded-full bg-success/12 text-success"><CheckCheck className="size-5" /></span><p className="text-sm text-muted-foreground">You are all caught up.</p></div>
         ) : (
           <ul className="max-h-80 divide-y overflow-y-auto">
             {items.map((n) => {
@@ -86,7 +86,7 @@ export function NotificationBell() {
                     <span className={cn("text-sm", n.readAt ? "font-medium text-secondary-foreground" : "font-semibold text-foreground")}>
                       {n.title}
                     </span>
-                    {!n.readAt && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />}
+                    {!n.readAt && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-marigold" />}
                   </span>
                   <span className="line-clamp-2 text-xs text-muted-foreground">{n.body}</span>
                   <span className="text-[11px] text-muted-foreground">{formatDateTime(n.createdAt)}</span>
@@ -98,7 +98,7 @@ export function NotificationBell() {
                     <Link
                       href={n.href}
                       onClick={() => { if (!n.readAt) void markRead(n.id); }}
-                      className={cn("flex flex-col gap-0.5 px-4 py-3 transition-colors hover:bg-muted/60", !n.readAt && "bg-accent/35")}
+                      className={cn("flex flex-col gap-0.5 px-4 py-3 transition-colors hover:bg-muted/60", !n.readAt && "bg-primary/5")}
                     >
                       {inner}
                     </Link>
@@ -106,7 +106,7 @@ export function NotificationBell() {
                     <button
                       type="button"
                       onClick={() => { if (!n.readAt) void markRead(n.id); }}
-                      className={cn("flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-muted/60", !n.readAt && "bg-accent/35")}
+                      className={cn("flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-muted/60", !n.readAt && "bg-primary/5")}
                     >
                       {inner}
                     </button>

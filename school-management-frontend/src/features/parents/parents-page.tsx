@@ -18,6 +18,7 @@ import { Modal, ModalBody, ModalClose, ModalFooter } from "@/components/ui/modal
 import { Facts, PortalAccountModal, type Account } from "@/features/records/panels";
 import { addressFields, addressOf, addressShape, asOptions, relations, studentLookup } from "@/features/records/people-fields";
 import { choice, optionalEmail, optionalText, phoneText, requiredText } from "@/features/resources/schemas";
+import { PersonMark } from "@/components/visual/person";
 import { api } from "@/lib/api";
 import { formatDateTime, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -40,10 +41,10 @@ function ParentModal({ id, onClose }: { id: string; onClose: () => void }) {
     <Modal title={p?.name ?? "Parent"} description="Parent or guardian" onClose={onClose}>
       {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !p ? <ModalBody><FormSkeleton /></ModalBody> : (
         <>
-        <ModalBody className="px-0 py-1 [&_dl]:sm:grid-cols-1">
+        <ModalBody className="px-2 py-1">
           <Facts items={[["Phone", p.phone], ["Email", p.email], ["Occupation", p.occupation], ["Address", addressOf(p)], ["Portal account", p.account ? <StatusBadge status={p.account.status} /> : "None"], ["Last sign-in", p.account && (formatDateTime(p.account.lastLoginAt) || "Never")]]} />
           <h3 className="border-t px-4 pt-3 text-sm font-semibold">Children</h3>
-          <ul className="px-4 py-2 text-sm">{p.children.length === 0 && <li className="text-muted-foreground">No children linked yet.</li>}{p.children.map((c) => <li key={c.id} className="flex justify-between gap-3 py-1.5">{c.student ? <Link href={`/app/students/${c.student.id}`} className="truncate font-medium text-primary hover:underline">{c.student.fullName}</Link> : <span className="text-muted-foreground">Archived student</span>}<span className="text-muted-foreground">{humanize(c.relation)}</span></li>)}</ul>
+          <ul className="px-4 py-2 text-sm">{p.children.length === 0 && <li className="text-muted-foreground">No children linked yet.</li>}{p.children.map((c) => <li key={c.id} className="flex items-center gap-3 py-2"><PersonMark name={c.student?.fullName ?? "?"} />{c.student ? <Link href={`/app/students/${c.student.id}`} className="min-w-0 flex-1 truncate font-semibold text-area hover:underline">{c.student.fullName}</Link> : <span className="flex-1 text-muted-foreground">Archived student</span>}<span className="text-muted-foreground">{humanize(c.relation)}</span></li>)}</ul>
         </ModalBody>
         <ModalFooter>
           <ModalClose />
@@ -65,7 +66,7 @@ export function ParentsPage() {
   const [open, setOpen] = useState<string | undefined>(linked ?? undefined);
   const config = useMemo<GridConfig<GridRow>>(() => ({
     module: "parents", title: "Parents", endpoint: "/parents", defaultSort: "name:asc", onRowOpen: (r) => setOpen(r.id), empty: { title: "No parents yet", description: "Parents are added when a student is registered." },
-    columns: [{ key: "name", header: "Name", type: "text", width: 210, pinned: "start" }, { key: "phone", header: "Phone", type: "text", width: 150 }, { key: "email", header: "Email", type: "text", width: 220 }, { key: "children", header: "Children", type: "text", width: 240, queryable: false, render: (r) => (r.children as string[]).join(", ") || "–" }, { key: "accountStatus", header: "Account", type: "enum", width: 120, options: asOptions(["active", "invited", "inactive"]), render: (r) => (r.accountStatus ? <StatusBadge status={String(r.accountStatus)} /> : "–") }, { key: "occupation", header: "Occupation", type: "text", width: 150, hidden: true }, { key: "city", header: "City", type: "text", width: 130, hidden: true }],
+    columns: [{ key: "name", header: "Name", type: "text", width: 210, pinned: "start", mark: "person" }, { key: "phone", header: "Phone", type: "text", width: 150 }, { key: "email", header: "Email", type: "text", width: 220 }, { key: "children", header: "Children", type: "text", width: 240, queryable: false, render: (r) => (r.children as string[]).length ? <span className="flex flex-wrap gap-1">{(r.children as string[]).map((c, i) => <span key={i} className="inline-flex rounded-md bg-area/10 px-2 py-0.5 text-xs font-medium">{c}</span>)}</span> : "–" }, { key: "accountStatus", header: "Account", type: "enum", width: 120, options: asOptions(["active", "invited", "inactive"]), render: (r) => (r.accountStatus ? <StatusBadge status={String(r.accountStatus)} /> : "–") }, { key: "occupation", header: "Occupation", type: "text", width: 150, hidden: true }, { key: "city", header: "City", type: "text", width: 130, hidden: true }],
   }), []);
   return (
     <>

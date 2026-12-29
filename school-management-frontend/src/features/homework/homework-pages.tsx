@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { BookOpenText, ChartNoAxesColumn, ClipboardList, Inbox, Pencil, PenLine, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,8 @@ import { FileLinks, FileList } from "@/components/forms/file-list";
 import { FormModal, formSchema, type FormField } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
+import { DateLeaf, MeterList, share } from "@/components/visual/figures";
+import { PersonMark } from "@/components/visual/person";
 import { Facts, Panel } from "@/features/records/panels";
 import { choice, optionalMark, optionalText, requiredDate, requiredText } from "@/features/resources/schemas";
 import { api, type StoredFile } from "@/lib/api";
@@ -60,7 +62,7 @@ export function HomeworkPage() {
   const [open, setOpen] = useState(false);
   const config = useMemo<GridConfig<GridRow>>(() => ({
     module: "homework", title: "Homework", endpoint: "/homework", defaultSort: "dueOn:desc", onRowOpen: (r) => router.push(`/app/homework/${r.id}`), empty: { title: "No homework yet" },
-    columns: [{ key: "title", header: "Title", type: "text", width: 240, pinned: "start" }, { key: "subjectName", header: "Subject", type: "text", width: 160 }, { key: "className", header: "Class", type: "text", width: 110 }, { key: "sectionName", header: "Section", type: "text", width: 100 }, { key: "dueOn", header: "Due", type: "date", width: 130 }, { key: "assignedOn", header: "Given on", type: "date", width: 130 }, { key: "teacherName", header: "Given by", type: "text", width: 180 }, { key: "maxMarks", header: "Marks", type: "number", width: 90, hidden: true }],
+    columns: [{ key: "title", header: "Title", type: "text", width: 240, pinned: "start" }, { key: "subjectName", header: "Subject", type: "text", width: 180, mark: "thing" }, { key: "className", header: "Class", type: "text", width: 110 }, { key: "sectionName", header: "Section", type: "text", width: 100 }, { key: "dueOn", header: "Due", type: "date", width: 130 }, { key: "assignedOn", header: "Given on", type: "date", width: 130 }, { key: "teacherName", header: "Given by", type: "text", width: 180, mark: "person" }, { key: "maxMarks", header: "Marks", type: "number", width: 90, hidden: true }],
   }), [router]);
   return <><PageHeader title="Homework" description="Tasks, submissions and feedback" actions={can("homework.create") && <Button size="sm" onClick={() => setOpen(true)}><Plus /> Give homework</Button>} /><CommonDataGrid config={config} />{open && <HomeworkModal onClose={() => setOpen(false)} />}</>;
 }
@@ -103,22 +105,36 @@ export function HomeworkDetail({ id }: { id: string }) {
   const mine = own[0];
   const closed = localToday() > h.dueOn && !h.allowLate && mine?.submission?.status !== "returned";
   const sent = h.work.filter((w) => w.submission);
+  const marked = sent.filter((w) => w.submission!.status === "graded").length;
+  const late = sent.filter((w) => w.submission!.isLate).length;
   return (
     <>
-      <PageHeader title={h.title} description={`${h.subject.name}, ${h.section.class.name} – ${h.section.name}`} actions={h.canManage && <><Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button><Button size="sm" variant="outline" onClick={() => setOpen("delete")}><Trash2 /> Delete</Button></>} />
-      <div className="space-y-4">
-        <Panel title="Task"><Facts items={[["Due", formatDate(h.dueOn)], ["Given on", formatDate(h.assignedOn)], ["Given by", h.creator?.name], ["Marks", plainMarks(h.maxMarks) ?? "Feedback only"], ["Late work", h.allowLate ? "Accepted" : "Not accepted"]]} />{(h.instructions || h.files.length > 0) && <div className="space-y-3 border-t px-4 py-3 text-sm">{h.instructions && <p className="whitespace-pre-wrap">{h.instructions}</p>}<FileLinks files={stored(h.files)} /></div>}</Panel>
-        {staff ? (
-          <Panel title={`Submissions, ${sent.length} of ${h.work.length}`}>{h.work.length === 0 ? <EmptyState title="No students in this section" className="py-8" /> : <ul className="divide-y">{h.work.map((w) => <li key={w.studentId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"><span className="text-sm"><span className="font-medium">{w.fullName}</span>{w.rollNumber && <span className="text-muted-foreground"> · Roll no. {w.rollNumber}</span>}</span><span className="flex items-center gap-2"><Result work={w.submission} max={h.maxMarks} />{w.submission && h.canGrade && <Button size="sm" variant="outline" aria-label={`Review ${w.fullName}`} onClick={() => setOpen(w)}>Review</Button>}</span></li>)}</ul>}</Panel>
-        ) : own.map((w) => (
-          <Panel key={w.studentId} title={user.userType === "student" ? "Your work" : w.fullName} actions={<Result work={w.submission} max={h.maxMarks} />}>
-            <div className="space-y-3 px-4 py-3">
-              {w.submission ? <Answer work={w.submission} /> : <p className="text-sm text-muted-foreground">{closed ? "The deadline has passed." : "Nothing submitted yet."}</p>}
-              {w.submission?.feedback && <p className="rounded-md bg-muted px-3 py-2 text-sm"><span className="font-medium">Feedback: </span>{w.submission.feedback}</p>}
-              {can("homework.submit") && !closed && w.submission?.status !== "graded" && <Button size="sm" onClick={() => setOpen("submit")}>{w.submission ? "Change your work" : "Submit work"}</Button>}
-            </div>
-          </Panel>
-        ))}
+      <PageHeader title={h.title} description={`${h.subject.name}, ${h.section.class.name} – ${h.section.name}`} media={<DateLeaf date={h.dueOn} />} actions={h.canManage && <><Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button><Button size="sm" variant="outline" onClick={() => setOpen("delete")}><Trash2 /> Delete</Button></>} />
+      <div className="stagger grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
+        <div className="min-w-0 space-y-4">
+          {(h.instructions || h.files.length > 0) && <Panel title="Instructions" icon={BookOpenText}><div className="space-y-4 px-4 py-4 text-sm leading-relaxed">{h.instructions && <p className="max-w-prose whitespace-pre-wrap">{h.instructions}</p>}<FileLinks files={stored(h.files)} /></div></Panel>}
+          {staff ? (
+            <Panel title={`Submissions, ${sent.length} of ${h.work.length}`} icon={Inbox}>{h.work.length === 0 ? <EmptyState title="No students in this section" className="py-8" /> : <ul className="sheet-rows divide-y">{h.work.map((w) => <li key={w.studentId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"><span className="flex min-w-0 items-center gap-3 text-sm"><PersonMark name={w.fullName} /><span><span className="block font-medium">{w.fullName}</span>{w.rollNumber && <span className="text-xs text-muted-foreground">Roll no. {w.rollNumber}</span>}</span></span><span className="flex items-center gap-2"><Result work={w.submission} max={h.maxMarks} />{w.submission && h.canGrade && <Button size="sm" variant="outline" aria-label={`Review ${w.fullName}`} onClick={() => setOpen(w)}>Review</Button>}</span></li>)}</ul>}</Panel>
+          ) : own.map((w) => (
+            <Panel key={w.studentId} title={user.userType === "student" ? "Your work" : w.fullName} icon={PenLine} actions={<Result work={w.submission} max={h.maxMarks} />}>
+              <div className="space-y-4 px-4 py-4">
+                {w.submission ? <Answer work={w.submission} /> : <p className="text-sm text-muted-foreground">{closed ? "The deadline has passed." : "Nothing submitted yet."}</p>}
+                {w.submission?.feedback && <p className="rounded-lg border-l-3 border-area bg-area/8 px-3 py-2 text-sm"><span className="font-semibold">Feedback: </span>{w.submission.feedback}</p>}
+                {can("homework.submit") && !closed && w.submission?.status !== "graded" && <Button onClick={() => setOpen("submit")}>{w.submission ? "Change your work" : "Submit work"}</Button>}
+              </div>
+            </Panel>
+          ))}
+        </div>
+        <div className="space-y-4">
+          <Panel title="Task" icon={ClipboardList}><Facts items={[["Due", formatDate(h.dueOn)], ["Given on", formatDate(h.assignedOn)], ["Given by", h.creator?.name], ["Marks", plainMarks(h.maxMarks) ?? "Feedback only"], ["Late work", h.allowLate ? "Accepted" : "Not accepted"]]} /></Panel>
+          {staff && h.work.length > 0 && (
+            <Panel title="Progress" icon={ChartNoAxesColumn}><div className="p-4"><MeterList items={[
+              { id: "in", label: "Handed in", value: share(sent.length, h.work.length), text: String(sent.length) },
+              { id: "done", label: "Marked", value: share(marked, h.work.length), text: String(marked), tone: "good" },
+              { id: "late", label: "Handed in late", value: share(late, h.work.length), text: String(late), tone: "warn" },
+            ]} /></div></Panel>
+          )}
+        </div>
       </div>
       {open === "edit" && <HomeworkModal record={h} onClose={close} />}
       {open === "submit" && <SubmitModal homework={h} work={mine?.submission ?? null} onClose={close} />}

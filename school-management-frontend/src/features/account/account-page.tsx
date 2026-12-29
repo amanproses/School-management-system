@@ -1,6 +1,7 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { KeyRound, Laptop, MonitorSmartphone, Smartphone } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
@@ -8,10 +9,13 @@ import { FormSkeleton, LoadingButton } from "@/components/feedback/loaders";
 import { ErrorState } from "@/components/feedback/states";
 import { FormLimits, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
+import { PersonMark } from "@/components/visual/person";
+import { Panel } from "@/features/records/panels";
 import { changePasswordSchema } from "@/features/auth/schemas";
 import { api, messageOf } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 interface SessionRow { id: string; ip: string | null; userAgent: string | null; startedAt: string; lastUsedAt: string; current: boolean }
 function deviceName(agent: string | null) {
@@ -50,10 +54,11 @@ function Sessions() {
   if (sessions.isPending) return <FormSkeleton rows={2} />;
   if (sessions.error) return <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} />;
   return (
-    <ul className="divide-y">
+    <ul className="max-h-[30rem] divide-y overflow-y-auto pr-2">
       {sessions.data.map((s) => (
-        <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
-          <div className="min-w-0"><p className="text-sm font-medium">{deviceName(s.userAgent)}{s.current && <span className="ml-2 text-xs font-normal text-success">This device</span>}</p><p className="truncate text-xs text-muted-foreground">{s.ip} · last used {formatDateTime(s.lastUsedAt, school?.locale, school?.timezone)}</p></div>
+        <li key={s.id} className="flex items-center gap-3 py-3">
+          <span aria-hidden className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", s.current ? "bg-success/12 text-success" : "bg-muted text-muted-foreground")}>{/Android|iPhone|iPad/.test(s.userAgent ?? "") ? <Smartphone className="size-4" /> : <Laptop className="size-4" />}</span>
+          <div className="min-w-0 flex-1"><p className="text-sm font-medium">{deviceName(s.userAgent)}{s.current && <span className="ml-2 text-xs font-normal text-success">This device</span>}</p><p className="truncate text-xs text-muted-foreground">{s.ip} · last used {formatDateTime(s.lastUsedAt, school?.locale, school?.timezone)}</p></div>
           {!s.current && <LoadingButton variant="outline" size="sm" loading={revoke.isPending && revoke.variables === s.id} onClick={() => revoke.mutate(s.id)}>Sign out</LoadingButton>}
         </li>
       ))}
@@ -64,10 +69,10 @@ export function AccountPage() {
   const { user } = useSession();
   return (
     <>
-      <PageHeader title="Account and security" description={`${user.name}, ${user.email}`} />
-      <div className="grid max-w-4xl gap-4 lg:grid-cols-2">
-        <section className="rounded-lg border bg-card p-4"><h2 className="mb-3 text-sm font-semibold">Password</h2><PasswordForm /></section>
-        <section className="rounded-lg border bg-card p-4"><h2 className="mb-3 text-sm font-semibold">Signed-in devices</h2><Sessions /></section>
+      <PageHeader media={<PersonMark name={user.name} size="lg" />} title="Account and security" description={`${user.name}, ${user.email}`} />
+      <div className="stagger grid items-start gap-4 lg:grid-cols-2">
+        <Panel title="Password" icon={KeyRound}><div className="p-5"><PasswordForm /></div></Panel>
+        <Panel title="Signed-in devices" icon={MonitorSmartphone}><div className="px-5 py-3"><Sessions /></div></Panel>
       </div>
     </>
   );

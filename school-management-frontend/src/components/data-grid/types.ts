@@ -19,6 +19,8 @@ export interface GridColumn<R extends GridRow> {
   hidden?: boolean;
   pinned?: "start" | "end";
   permission?: Permission;
+  /** Puts a round initial before a person's name, or a square one before the name of a thing */
+  mark?: "person" | "thing";
   render?: (row: R) => ReactNode;
 }
 export interface RowAction<R extends GridRow> {

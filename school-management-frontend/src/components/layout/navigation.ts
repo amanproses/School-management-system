@@ -1,13 +1,16 @@
-import { Award, BadgePercent, BarChart3, BookMarked, BookOpen, BookUser, Briefcase, Building2, Bus, CalendarCheck, CalendarDays, CalendarOff, CalendarRange, ClipboardCheck, ClipboardList, Clock, CreditCard, DoorOpen, FileText, GraduationCap, HandCoins, HeartHandshake, IdCard, Inbox, LayoutDashboard, Layers, Library, Megaphone, NotebookPen, PenLine, Presentation, ReceiptText, Route, School, Settings, ShieldCheck, SlidersHorizontal, Tags, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Award, BadgePercent, BarChart3, BookMarked, BookOpen, BookUser, Briefcase, Building2, Bus, CalendarCheck, CalendarDays, CalendarOff, CalendarRange, ClipboardCheck, ClipboardList, Clock, CreditCard, DoorOpen, FileText, GraduationCap, HandCoins, HeartHandshake, IdCard, Inbox, LayoutDashboard, Layers, Library, Megaphone, NotebookPen, PenLine, Presentation, ReceiptText, Rocket, Route, School, Settings, ShieldCheck, SlidersHorizontal, Tags, UserCog, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 
 export interface NavItem { label: string; href: string; icon: LucideIcon; permission?: string | readonly string[] }
-export interface NavGroup { label?: string; items: NavItem[] }
+/** Parts of the school that have a colour of their own. The colours are in globals.css. */
+export type Area = "home" | "people" | "classroom" | "exams" | "academics" | "fees" | "campus" | "admin";
+export interface NavGroup { label?: string; area: Area; items: NavItem[] }
 
 /** Only screens that exist are listed. Each module adds its entry when it lands. */
 export const schoolNavigation: NavGroup[] = [
-  { items: [{ label: "Dashboard", href: "/app", icon: LayoutDashboard }] },
+  { area: "home", items: [{ label: "Dashboard", href: "/app", icon: LayoutDashboard }] },
   {
     label: "People",
+    area: "people",
     items: [
       { label: "Students", href: "/app/students", icon: GraduationCap, permission: "student.view" },
       { label: "Admissions", href: "/app/admissions", icon: UserPlus, permission: "admission.view" },
@@ -20,6 +23,7 @@ export const schoolNavigation: NavGroup[] = [
   },
   {
     label: "Classroom",
+    area: "classroom",
     items: [
       { label: "Attendance", href: "/app/attendance", icon: ClipboardCheck, permission: ["attendance.view", "attendance.mark"] },
       { label: "Timetable", href: "/app/timetable", icon: Clock, permission: "timetable.view" },
@@ -28,6 +32,7 @@ export const schoolNavigation: NavGroup[] = [
   },
   {
     label: "Examinations",
+    area: "exams",
     items: [
       { label: "Examinations", href: "/app/exams", icon: CalendarRange, permission: "exam.view" },
       { label: "Marks", href: "/app/exams/marks", icon: PenLine, permission: ["exam.marks.enter", "exam.view_all"] },
@@ -37,6 +42,7 @@ export const schoolNavigation: NavGroup[] = [
   },
   {
     label: "Academics",
+    area: "academics",
     items: [
       { label: "Sessions", href: "/app/academics/sessions", icon: CalendarDays, permission: "academic.view" },
       { label: "Classes", href: "/app/academics/classes", icon: Building2, permission: "academic.view" },
@@ -47,6 +53,7 @@ export const schoolNavigation: NavGroup[] = [
   },
   {
     label: "Fees",
+    area: "fees",
     items: [
       { label: "Collect fees", href: "/app/fees/collect", icon: HandCoins, permission: "fee.collect" },
       { label: "Fees and invoices", href: "/app/fees/invoices", icon: ReceiptText, permission: "fee.view" },
@@ -58,6 +65,7 @@ export const schoolNavigation: NavGroup[] = [
   },
   {
     label: "Campus",
+    area: "campus",
     items: [
       { label: "Library", href: "/app/library", icon: Library, permission: "library.view" },
       { label: "Issued books", href: "/app/library/issues", icon: BookMarked, permission: ["library.issue", "library.view"] },
@@ -69,6 +77,7 @@ export const schoolNavigation: NavGroup[] = [
   },
   {
     label: "Administration",
+    area: "admin",
     items: [
       { label: "School profile", href: "/app/school", icon: School, permission: "school.view" },
       { label: "Departments", href: "/app/academics/departments", icon: Briefcase, permission: "academic.manage" },
@@ -80,9 +89,10 @@ export const schoolNavigation: NavGroup[] = [
   },
 ];
 export const platformNavigation: NavGroup[] = [
-  { items: [{ label: "Dashboard", href: "/app", icon: LayoutDashboard }] },
+  { area: "home", items: [{ label: "Dashboard", href: "/app", icon: LayoutDashboard }] },
   {
     label: "Schools",
+    area: "people",
     items: [
       { label: "Applications", href: "/app/platform/applications", icon: Inbox, permission: "platform.registrations.view" },
       { label: "Schools", href: "/app/platform/schools", icon: School, permission: "platform.schools.view" },
@@ -91,6 +101,7 @@ export const platformNavigation: NavGroup[] = [
   },
   {
     label: "Platform",
+    area: "admin",
     items: [
       { label: "Platform users", href: "/app/platform/users", icon: Users, permission: "platform.users.view" },
       { label: "Audit log", href: "/app/platform/audit", icon: ClipboardList, permission: "platform.audit.view" },
@@ -98,6 +109,19 @@ export const platformNavigation: NavGroup[] = [
     ],
   },
 ];
+
+const elsewhere: Record<string, { area: Area; icon: LucideIcon }> = { "/app/account": { area: "admin", icon: UserCog }, "/app/setup": { area: "admin", icon: Rocket } };
+/** The closest menu entry at or above an address. Some screens sit below another one, such as /app/exams/marks. */
+export function closestHref(hrefs: string[], pathname: string) {
+  return hrefs.filter((h) => pathname === h || (h !== "/app" && pathname.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];
+}
+/** The colour and icon that belong to an address. */
+export function placeOf(pathname: string | null): { area: Area; icon: LucideIcon } {
+  if (pathname && elsewhere[pathname]) return elsewhere[pathname];
+  const items = [...schoolNavigation, ...platformNavigation].flatMap((g) => g.items.map((i) => ({ href: i.href, icon: i.icon, area: g.area })));
+  const href = closestHref(items.map((i) => i.href), pathname ?? "/app");
+  return items.find((i) => i.href === href) ?? { area: "home", icon: LayoutDashboard };
+}
 
 export function visibleNavigation(groups: NavGroup[], can: (p: NavItem["permission"]) => boolean): NavGroup[] {
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => can(i.permission)) })).filter((g) => g.items.length > 0);

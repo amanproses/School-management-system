@@ -1,5 +1,5 @@
 "use client";
-import { FileText, Trash2, Upload } from "lucide-react";
+import { Camera, FileText, Trash2, Upload, type LucideIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -7,28 +7,29 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Spinner } from "@/components/feedback/loaders";
 import { EmptyState } from "@/components/feedback/states";
 import { FormModal, formSchema } from "@/components/forms/record-form";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { emailText, requiredText } from "@/features/resources/schemas";
 import { api, fileUrl, messageOf, uploadFile, type FileCategory } from "@/lib/api";
-import { initials } from "@/lib/format";
+import { PersonMark } from "@/components/visual/person";
+import { cn } from "@/lib/utils";
 
-export const Panel = ({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) => (
-  <section className="erp-card overflow-hidden rounded-xl">
-    <div className="flex min-h-12 items-center justify-between gap-3 border-b border-border/80 px-4 py-2">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        {title}
-      </h2>
-      {actions && <div className="flex gap-2">{actions}</div>}
+export const Panel = ({ title, icon: Icon, description, actions, className, children }: { title: string; icon?: LucideIcon; description?: string; actions?: ReactNode; className?: string; children: ReactNode }) => (
+  <section className={cn("erp-card min-w-0 overflow-hidden rounded-xl", className)}>
+    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-2">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {Icon ? <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-area/12 text-area"><Icon className="size-4" /></span> : <span aria-hidden className="h-4 w-1 shrink-0 rounded-full bg-area" />}
+        <div className="min-w-0"><h2 className="text-sm font-semibold text-foreground">{title}</h2>{description && <p className="text-xs text-muted-foreground">{description}</p>}</div>
+      </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
     {children}
   </section>
 );
-/** Label and value pairs. Empty values are left out, so a short record stays short. */
+/** Label and value pairs, as many side by side as fit. Empty values are left out, so a short record stays short. */
 export function Facts({ items }: { items: [string, ReactNode][] }) {
-  const shown = items.filter(([, v]) => v !== null && v !== undefined && v !== "");
+  const shown = items.filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== false);
   if (!shown.length) return <p className="px-4 py-3 text-sm text-muted-foreground">Nothing recorded yet.</p>;
-  return <dl className="grid gap-x-6 px-4 py-1 text-sm sm:grid-cols-2">{shown.map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b py-2 last:border-0 sm:nth-last-2:border-0"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 text-right break-words">{v}</dd></div>)}</dl>;
+  return <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10.5rem),1fr))] gap-x-6 gap-y-3.5 px-4 py-4 text-sm">{shown.map(([k, v]) => <div key={k} className={cn("min-w-0", typeof v === "string" && v.length > 60 && "col-span-full")}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-medium break-words text-foreground">{v}</dd></div>)}</dl>;
 }
 export function PhotoEditor({ name, fileId, canEdit, onSave }: { name: string; fileId: string | null; canEdit: boolean; onSave: (fileId: string | null) => Promise<unknown> }) {
   const input = useRef<HTMLInputElement>(null);
@@ -37,11 +38,11 @@ export function PhotoEditor({ name, fileId, canEdit, onSave }: { name: string; f
     setBusy(true);
     try { await onSave((await uploadFile("photo", file)).id); toast.success("Photo updated"); } catch (e) { toast.error(messageOf(e)); } finally { setBusy(false); }
   };
-  const face = <Avatar className="size-14">{fileId && <AvatarImage src={fileUrl(fileId)} alt="" />}<AvatarFallback>{initials(name)}</AvatarFallback></Avatar>;
+  const face = <PersonMark name={name} photoId={fileId} size="lg" className="ring-2 ring-card" />;
   if (!canEdit) return face;
   return (
     <>
-      <button type="button" disabled={busy} aria-label="Change photo" onClick={() => input.current?.click()} className="relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">{face}{busy && <span className="absolute inset-0 flex items-center justify-center rounded-full bg-card/80"><Spinner /></span>}</button>
+      <button type="button" disabled={busy} aria-label="Change photo" onClick={() => input.current?.click()} className="group/photo relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">{face}<span aria-hidden className="absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border-2 border-card bg-area text-area-contrast transition-transform group-hover/photo:scale-110"><Camera className="size-3" /></span>{busy && <span className="absolute inset-0 flex items-center justify-center rounded-full bg-card/80"><Spinner /></span>}</button>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Photo" tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
     </>
   );
@@ -53,10 +54,10 @@ export function DocumentsPanel({ documents, category, canEdit, onAdd, onRemove }
   const [file, setFile] = useState<File>();
   const [removing, setRemoving] = useState<DocumentRow>();
   return (
-    <Panel title="Documents" actions={canEdit && <><Button size="sm" variant="outline" onClick={() => input.current?.click()}><Upload /> Add document</Button><input ref={input} type="file" accept=".pdf,.docx,image/png,image/jpeg,image/webp" className="sr-only" aria-label="Document file" tabIndex={-1} onChange={(e) => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></>}>
+    <Panel title="Documents" icon={FileText} actions={canEdit && <><Button size="sm" variant="outline" onClick={() => input.current?.click()}><Upload /> Add document</Button><input ref={input} type="file" accept=".pdf,.docx,image/png,image/jpeg,image/webp" className="sr-only" aria-label="Document file" tabIndex={-1} onChange={(e) => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></>}>
       {documents.length === 0 ? <EmptyState icon={FileText} title="No documents yet" description={canEdit ? "Add a PDF, Word file or photo, up to 10 MB." : undefined} className="py-8" /> : (
-        <ul className="divide-y">{documents.map((d) => (
-          <li key={d.id} className="flex items-center gap-3 px-4 py-2 text-sm"><FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <ul className="sheet-rows divide-y">{documents.map((d) => (
+          <li key={d.id} className="flex items-center gap-3 px-4 py-2 text-sm"><span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-area/12 text-area"><FileText className="size-4" /></span>
             <a href={fileUrl(d.fileId)} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-medium text-primary hover:underline">{d.name}</a><span className="hidden truncate text-xs text-muted-foreground sm:block">{d.file?.originalName}</span>
             {canEdit && onRemove && <Button size="icon-sm" variant="ghost" aria-label={`Remove ${d.name}`} onClick={() => setRemoving(d)}><Trash2 /></Button>}</li>
         ))}</ul>

@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/layout/page";
 import { Modal, ModalBody, ModalClose, ModalFooter, useModalForm } from "@/components/ui/modal";
 import { useOptions } from "@/components/forms/record-form";
 import { choice, requiredDate } from "@/features/resources/schemas";
+import { Facts } from "@/features/records/panels";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -68,8 +69,8 @@ function SchoolModal({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <Modal title={school?.name ?? "School"} description={school?.code ?? "Loading details"} onClose={onClose}>
       {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !school ? <ModalBody><FormSkeleton rows={6} /></ModalBody> : (
-        <ModalBody className="px-1 py-1">
-          <dl className="divide-y border-b px-4 text-sm">{([["Status", <StatusBadge key="s" status={school.status} />], ["Location", [school.city, school.state].filter(Boolean).join(", ") || "–"], ["Email", school.email], ["Phone", school.phone], ["Staff accounts", school.staff], ["Joined", formatDateTime(school.createdAt)], ["Setup", school.onboardingCompletedAt ? `Finished ${formatDateTime(school.onboardingCompletedAt)}` : "Not finished"]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 text-right break-words">{v}</dd></div>)}</dl>
+        <ModalBody className="px-2 py-1">
+          <div className="border-b pb-1"><Facts items={[["Status", <StatusBadge key="s" status={school.status} />], ["Location", [school.city, school.state].filter(Boolean).join(", ") || "–"], ["Email", school.email], ["Phone", school.phone], ["Staff accounts", String(school.staff)], ["Joined", formatDateTime(school.createdAt)], ["Setup", school.onboardingCompletedAt ? `Finished ${formatDateTime(school.onboardingCompletedAt)}` : "Not finished"]]} /></div>
           {can("platform.plans.manage") && <SubscriptionForm key={`p${dataUpdatedAt}`} school={school} />}
           {can("platform.schools.manage") && <StatusForm key={`s${dataUpdatedAt}`} school={school} />}
         </ModalBody>
@@ -83,7 +84,7 @@ export function SchoolsPage() {
   const [config] = useState<GridConfig<GridRow>>(() => ({
     module: "schools", title: "Schools", endpoint: "/platform/schools", defaultSort: "name:asc", onRowOpen: (r) => setOpen(r.id),
     columns: [
-      { key: "name", header: "School", type: "text", width: 240, pinned: "start" }, { key: "code", header: "Code", type: "text", width: 130 }, { key: "status", header: "Status", type: "enum", width: 120, options: [{ value: "active", label: "Active" }, { value: "suspended", label: "Suspended" }], render: (r) => <StatusBadge status={String(r.status)} /> },
+      { key: "name", header: "School", type: "text", width: 240, pinned: "start", mark: "thing" }, { key: "code", header: "Code", type: "text", width: 130 }, { key: "status", header: "Status", type: "enum", width: 120, options: [{ value: "active", label: "Active" }, { value: "suspended", label: "Suspended" }], render: (r) => <StatusBadge status={String(r.status)} /> },
       { key: "city", header: "City", type: "text", width: 130 }, { key: "plan", header: "Plan", type: "text", width: 120, queryable: false }, { key: "subscriptionStatus", header: "Subscription", type: "text", width: 130, queryable: false, render: (r) => (r.subscriptionStatus ? <StatusBadge status={String(r.subscriptionStatus)} /> : "–") }, { key: "subscriptionEndsOn", header: "Ends", type: "date", width: 130, queryable: false, render: (r) => formatDate(r.subscriptionEndsOn as string | null) || "–" },
       { key: "createdAt", header: "Joined", type: "datetime", width: 180 }, { key: "email", header: "Email", type: "text", width: 220, hidden: true },
     ],

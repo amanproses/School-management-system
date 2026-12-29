@@ -8,7 +8,7 @@ import type { Resource } from "@/features/resources/resource-page";
 const active: FormField = { name: "isActive", label: "Active", kind: "switch", hint: "Inactive records are kept but not offered for new work." };
 const name: FormField = { name: "name", label: "Name", required: true };
 const activeColumn = { key: "isActive", header: "Status", type: "boolean", width: 110, render: (r: GridRow) => <StatusBadge status={r.isActive ? "active" : "inactive"} /> } as const;
-const nameColumn = { key: "name", header: "Name", type: "text", width: 220, pinned: "start" } as const;
+const nameColumn = { key: "name", header: "Name", type: "text", width: 220, pinned: "start", mark: "thing" } as const;
 const manage = "academic.manage";
 const schema = (shape: z.ZodRawShape) => z.object(shape) as unknown as Resource<GridRow>["schema"];
 const subjectTypes = [{ value: "theory", label: "Theory" }, { value: "practical", label: "Practical" }, { value: "both", label: "Theory and practical" }];
@@ -28,7 +28,7 @@ export const classes: Resource<GridRow> = {
 };
 export const sections: Resource<GridRow> = {
   key: "sections", title: "Sections", singular: "Section", description: "Groups within a class", endpoint: "/academics/sections", manage, defaultSort: "classOrder:asc,name:asc",
-  columns: [{ key: "className", header: "Class", type: "text", width: 200, pinned: "start" }, { key: "name", header: "Section", type: "text", width: 120 }, { key: "capacity", header: "Capacity", type: "number", width: 110 }, activeColumn],
+  columns: [{ key: "className", header: "Class", type: "text", width: 200, pinned: "start", mark: "thing" }, { key: "name", header: "Section", type: "text", width: 120 }, { key: "capacity", header: "Capacity", type: "number", width: 110 }, activeColumn],
   fields: [{ name: "classId", label: "Class", required: true, createOnly: true, source: { endpoint: "/academics/classes" } }, { ...name, label: "Section", hint: "For example A" }, { name: "capacity", label: "Capacity", kind: "number" }, active],
   schema: schema({ classId: choice("a class"), name: requiredText("a name", 30), capacity: optionalInt(1, 500), isActive: z.boolean() }), defaults: { isActive: true }, emptyHint: "Every class needs at least one section.",
 };

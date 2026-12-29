@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Bus, FileStack, Plus } from "lucide-react";
+import { Bus, FileStack, HandCoins, Plus, UserSearch } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -32,8 +32,8 @@ export function CollectPage() {
   return (
     <>
       <PageHeader title="Collect fees" description="Find the student, choose the invoices and record the payment" />
-      <div className="mb-4 max-w-md"><LookupField control={control} name="studentId" label="Student" lookup={studentLookup} required hint="Search by name or admission number" /></div>
-      {studentId ? <StudentAccount key={studentId} studentId={studentId} title={name} /> : <EmptyState title="Choose a student" description="Their invoices and payments are shown here." />}
+      <div className="erp-card mb-4 flex items-start gap-4 rounded-xl p-4"><span aria-hidden className="mt-1 hidden size-11 shrink-0 items-center justify-center rounded-xl bg-area/12 text-area sm:flex"><UserSearch className="size-5" /></span><div className="w-full max-w-md"><LookupField control={control} name="studentId" label="Student" lookup={studentLookup} required hint="Search by name or admission number" /></div></div>
+      {studentId ? <StudentAccount key={studentId} studentId={studentId} title={name} /> : <EmptyState icon={HandCoins} title="Choose a student" description="Their invoices and payments are shown here." />}
     </>
   );
 }
@@ -46,7 +46,7 @@ export function InvoicesPage() {
   const config = useMemo<GridConfig<GridRow>>(() => ({
     module: "invoices", title: "Fee invoices", endpoint: "/fees/invoices", defaultSort: "dueOn:asc,invoiceNumber:asc", onRowOpen: (r) => setOpen(r.id), empty: { title: "No invoices yet", description: "Create them for a class from its fee structure." },
     columns: [
-      { key: "invoiceNumber", header: "Invoice", type: "text", width: 120, pinned: "start" }, { key: "fullName", header: "Student", type: "text", width: 200 }, { key: "className", header: "Class", type: "text", width: 110 }, { key: "title", header: "For", type: "text", width: 190 }, { key: "dueOn", header: "Due", type: "date", width: 120 }, { key: "status", header: "Status", type: "enum", width: 130, options: invoiceStatuses, render: (r) => <StatusBadge status={String(r.status)} /> },
+      { key: "invoiceNumber", header: "Invoice", type: "text", width: 120, pinned: "start" }, { key: "fullName", header: "Student", type: "text", width: 200, mark: "person" }, { key: "className", header: "Class", type: "text", width: 110 }, { key: "title", header: "For", type: "text", width: 190 }, { key: "dueOn", header: "Due", type: "date", width: 120 }, { key: "status", header: "Status", type: "enum", width: 130, options: invoiceStatuses, render: (r) => <StatusBadge status={String(r.status)} /> },
       { key: "total", header: "Total", type: "money", width: 130 }, { key: "balance", header: "Balance", type: "money", width: 130 }, { key: "paid", header: "Paid", type: "money", width: 130, hidden: true }, { key: "discount", header: "Discount", type: "money", width: 120, hidden: true }, { key: "admissionNumber", header: "Admission no.", type: "text", width: 130, hidden: true }, { key: "issuedOn", header: "Issued", type: "date", width: 120, hidden: true }, { key: "sessionName", header: "Session", type: "text", width: 110, hidden: true },
     ],
   }), []);
@@ -68,18 +68,18 @@ export function PaymentsPage() {
   const [open, setOpen] = useState<string>();
   const config = useMemo<GridConfig<GridRow>>(() => ({
     module: "payments", title: "Payments", endpoint: "/fees/payments", defaultSort: "paidOn:desc,receiptNumber:desc", onRowOpen: (r) => setOpen(r.id), empty: { title: "No payments yet" },
-    columns: [{ key: "receiptNumber", header: "Receipt", type: "text", width: 120, pinned: "start" }, { key: "fullName", header: "Student", type: "text", width: 210 }, { key: "paidOn", header: "Date", type: "date", width: 130 }, { key: "amount", header: "Amount", type: "money", width: 140 }, { key: "method", header: "Method", type: "enum", width: 140, options: methods }, { key: "reference", header: "Reference", type: "text", width: 180 }, { key: "refunded", header: "Refunded", type: "money", width: 130 }, { key: "unallocated", header: "Advance", type: "money", width: 130, hidden: true }, { key: "admissionNumber", header: "Admission no.", type: "text", width: 130, hidden: true }],
+    columns: [{ key: "receiptNumber", header: "Receipt", type: "text", width: 120, pinned: "start" }, { key: "fullName", header: "Student", type: "text", width: 210, mark: "person" }, { key: "paidOn", header: "Date", type: "date", width: 130 }, { key: "amount", header: "Amount", type: "money", width: 140 }, { key: "method", header: "Method", type: "enum", width: 140, options: methods }, { key: "reference", header: "Reference", type: "text", width: 180 }, { key: "refunded", header: "Refunded", type: "money", width: 130 }, { key: "unallocated", header: "Advance", type: "money", width: 130, hidden: true }, { key: "admissionNumber", header: "Admission no.", type: "text", width: 130, hidden: true }],
   }), []);
   const refunds = useMemo<GridConfig<GridRow>>(() => ({
     module: "refunds", title: "Refunds", endpoint: "/fees/refunds", defaultSort: "createdAt:desc", empty: { title: "No refunds" },
-    columns: [{ key: "receiptNumber", header: "Receipt", type: "text", width: 120 }, { key: "fullName", header: "Student", type: "text", width: 210 }, { key: "amount", header: "Amount", type: "money", width: 140 }, { key: "status", header: "Status", type: "enum", width: 120, options: asOptions(["pending", "processed", "failed"]), render: (r) => <StatusBadge status={String(r.status)} /> }, { key: "reason", header: "Reason", type: "text", width: 260 }, { key: "createdAt", header: "Date", type: "datetime", width: 180 }],
+    columns: [{ key: "receiptNumber", header: "Receipt", type: "text", width: 120 }, { key: "fullName", header: "Student", type: "text", width: 210, mark: "person" }, { key: "amount", header: "Amount", type: "money", width: 140 }, { key: "status", header: "Status", type: "enum", width: 120, options: asOptions(["pending", "processed", "failed"]), render: (r) => <StatusBadge status={String(r.status)} /> }, { key: "reason", header: "Reason", type: "text", width: 260 }, { key: "createdAt", header: "Date", type: "datetime", width: 180 }],
   }), []);
   return <><PageHeader title="Payments" description="Money received, with its receipts" />{can("fee.refund") ? <Tabs defaultValue="payments"><TabsList><TabsTrigger value="payments">Payments</TabsTrigger><TabsTrigger value="refunds">Refunds</TabsTrigger></TabsList><TabsContent value="payments"><CommonDataGrid config={config} /></TabsContent><TabsContent value="refunds"><CommonDataGrid config={refunds} embedded /></TabsContent></Tabs> : <CommonDataGrid config={config} />}{open && <PaymentModal id={open} onClose={() => setOpen(undefined)} />}</>;
 }
 const kinds = [{ value: "percent", label: "Percentage" }, { value: "amount", label: "Fixed amount per invoice" }];
 const discounts: Resource<GridRow> = {
   key: "fee-discounts", title: "Discounts", singular: "Discount", description: "Taken off every invoice created for the student from now on", endpoint: "/fees/discounts", manage: "fee.discount", defaultSort: "fullName:asc", emptyHint: "For example 10% for brothers and sisters.",
-  columns: [{ key: "fullName", header: "Student", type: "text", width: 210, pinned: "start" }, { key: "name", header: "Discount", type: "text", width: 180 }, { key: "value", header: "Value", type: "number", width: 110, render: (r) => (r.kind === "percent" ? `${Number(r.value)}%` : String(r.value)) }, { key: "kind", header: "Kind", type: "enum", width: 190, options: kinds }, { key: "sessionName", header: "Session", type: "text", width: 110 }, { key: "isActive", header: "Status", type: "boolean", width: 110, render: (r) => <StatusBadge status={r.isActive ? "active" : "inactive"} /> }, { key: "reason", header: "Reason", type: "text", width: 220, hidden: true }],
+  columns: [{ key: "fullName", header: "Student", type: "text", width: 210, pinned: "start", mark: "person" }, { key: "name", header: "Discount", type: "text", width: 180 }, { key: "value", header: "Value", type: "number", width: 110, render: (r) => (r.kind === "percent" ? `${Number(r.value)}%` : String(r.value)) }, { key: "kind", header: "Kind", type: "enum", width: 190, options: kinds }, { key: "sessionName", header: "Session", type: "text", width: 110 }, { key: "isActive", header: "Status", type: "boolean", width: 110, render: (r) => <StatusBadge status={r.isActive ? "active" : "inactive"} /> }, { key: "reason", header: "Reason", type: "text", width: 220, hidden: true }],
   fields: [{ name: "studentId", label: "Student", lookup: studentLookup, chosenFrom: "fullName", required: true, createOnly: true }, { ...sessionField, createOnly: true }, { name: "name", label: "Name", required: true }, { name: "kind", label: "Kind", kind: "select", options: kinds, required: true }, { name: "value", label: "Value", required: true, max: (v) => (v.kind === "percent" ? 100 : 99_999_999.99), hint: "10 for 10%, or an amount such as 500.00" }, { name: "reason", label: "Reason" }, { name: "isActive", label: "Active", kind: "switch" }],
   schema: formSchema(z.object({ studentId: choice("a student"), sessionId: choice("a session"), name: requiredText("a name"), kind: choice("a kind"), value: z.string("Enter a value").trim().regex(/^\d{1,8}(\.\d{1,2})?$/, "Enter a number such as 10 or 500.00").refine((v) => Number(v) > 0, "Must be more than zero").meta({ input: "number", min: 0.01 }), reason: optionalText(500), isActive: z.boolean() }).refine((v) => v.kind !== "percent" || Number(v.value) <= 100, { path: ["value"], message: "Not more than 100" })), defaults: { kind: "percent", isActive: true },
 };

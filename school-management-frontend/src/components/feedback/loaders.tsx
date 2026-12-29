@@ -1,6 +1,5 @@
 "use client";
-import { motion } from "framer-motion";
-import { GraduationCap, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,30 +9,15 @@ import { cn } from "@/lib/utils";
 export function AppLoader() {
   return (
     <div role="status" aria-label="Loading" className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-background">
-      <div className="relative flex items-center justify-center">
-        <motion.div
-          animate={{ scale: [1, 1.35, 1], opacity: [0.35, 0.08, 0.35] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute size-16 rounded-2xl bg-primary"
-        />
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="brand-gradient relative flex size-13 items-center justify-center rounded-2xl text-white shadow-lg shadow-primary/30"
-        >
-          <GraduationCap className="size-6" />
-        </motion.div>
+      {/* An open book whose page keeps turning. */}
+      <div aria-hidden className="relative flex h-14 w-20 [perspective:320px]">
+        <span className="h-full w-1/2 rounded-l-lg border border-r-0 bg-card shadow-card" />
+        <span className="h-full w-1/2 rounded-r-lg border border-l-border bg-card shadow-card" />
+        <span className="page-turn absolute inset-y-0 left-1/2 w-1/2 rounded-r-lg bg-marigold" />
+        <span className="page-turn absolute inset-y-0 left-1/2 w-1/2 rounded-r-lg bg-primary [animation-delay:0.75s]" />
       </div>
       <div className="flex flex-col items-center gap-2">
-        <div className="h-1 w-36 overflow-hidden rounded-full bg-border">
-          <motion.div
-            className="shimmer-bar h-full w-1/2 rounded-full"
-            animate={{ x: ["-100%", "220%"] }}
-            transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-          />
-        </div>
-        <span className="text-xs font-medium tracking-wide text-muted-foreground">Loading workspace…</span>
+        <span className="text-sm font-medium text-muted-foreground">Opening your school…</span>
       </div>
     </div>
   );
@@ -51,11 +35,7 @@ export function LoadingButton({ loading, children, disabled, ...props }: Compone
 export function PageSkeleton() {
   return (
     <div role="status" aria-label="Loading page" className="space-y-4">
-      <div className="space-y-2">
-        <Skeleton className="h-7 w-52 rounded-lg" />
-        <Skeleton className="h-4 w-72 rounded-md" />
-      </div>
-      <Skeleton className="h-11 w-full rounded-xl" />
+      <div className="erp-card relative flex items-center gap-4 overflow-hidden rounded-xl py-3.5 pr-4 pl-5.5"><span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-area" /><Skeleton className="size-11 rounded-xl" /><div className="space-y-2"><Skeleton className="h-5 w-52" /><Skeleton className="h-3.5 w-72 max-w-[50vw]" /></div></div>
       <Skeleton className="h-80 w-full rounded-xl" />
     </div>
   );
@@ -74,9 +54,8 @@ export function FormSkeleton({ rows = 4 }: { rows?: number }) {
 }
 export function DashboardSkeleton() {
   return (
-    <div role="status" aria-label="Loading dashboard" className="space-y-5">
-      <Skeleton className="h-36 w-full rounded-2xl" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
+    <div role="status" aria-label="Loading dashboard" className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <div key={i} className="erp-card space-y-3 rounded-xl p-4"><Skeleton className="h-3.5 w-2/3" /><Skeleton className="h-7 w-1/2" /><Skeleton className="h-3 w-3/4" /></div>)}</div>
       <div className="grid gap-4 lg:grid-cols-3"><ChartSkeleton className="lg:col-span-2" /><Skeleton className="h-72 rounded-xl" /></div>
     </div>
   );

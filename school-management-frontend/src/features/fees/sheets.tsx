@@ -9,6 +9,7 @@ import { ErrorState, StatusBadge } from "@/components/feedback/states";
 import { FormModal, formSchema } from "@/components/forms/record-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Modal, ModalBody, ModalClose, ModalFooter } from "@/components/ui/modal";
+import { Meter, share } from "@/components/visual/figures";
 import { Facts } from "@/features/records/panels";
 import { amountOrZero, amountText, optionalText, reasonText, requiredDate, toPaise } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
@@ -36,10 +37,13 @@ export function InvoiceModal({ id, onClose }: { id: string; onClose: () => void 
     <Modal title={v?.invoiceNumber ?? "Invoice"} badge={v && <StatusBadge status={v.status} />} description={v ? `${v.student.fullName}, ${v.student.admissionNumber}` : "Loading details"} onClose={onClose}>
       {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !v ? <ModalBody><FormSkeleton rows={5} /></ModalBody> : (
         <>
-        <ModalBody className="space-y-3 px-0 pt-1 [&_dl]:sm:grid-cols-1">
+        <ModalBody className="px-0 py-0">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b bg-area/7 px-6 py-4"><p><span className="block text-xs text-muted-foreground">{Number(v.balance) > 0 ? "Left to pay" : "Settled"}</span><span className="text-2xl font-semibold tracking-tight">{money(v.balance)}</span></p><div className="min-w-40 flex-1 pb-1.5 sm:max-w-56"><Meter value={share(Number(v.total) - Number(v.balance), Number(v.total))} tone={Number(v.balance) > 0 ? "area" : "good"} className="h-2" /></div></div>
+          <div className="space-y-3 px-2 pb-4">
           <Facts items={[["For", v.title], ["Class", `${v.class.name}, ${v.session.name}`], ["Issued", formatDate(v.issuedOn)], ["Due", formatDate(v.dueOn)], ["Reason for discount", v.discountReason], ["Note", v.closedReason]]} />
           <Lines rows={[...v.items.map((i) => ({ key: i.id, label: i.description, value: money(i.amount) })), ...(Number(v.discount) ? [{ key: "d", label: "Discount", value: `− ${money(v.discount)}` }] : []), { key: "t", label: "Total", value: money(v.total), strong: true }, ...(Number(v.paid) ? [{ key: "p", label: "Paid", value: money(v.paid) }] : []), ...(live && Number(v.waived) ? [{ key: "w", label: "Waived", value: money(v.waived) }] : []), { key: "b", label: "Balance", value: money(v.balance), strong: true }]} />
           {v.allocations.length > 0 && <><h3 className="border-t px-4 pt-3 text-sm font-semibold">Payments</h3><Lines rows={v.allocations.map((a) => ({ key: a.id, label: <a href={receiptUrl(a.payment.id)} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">{a.payment.receiptNumber}, {formatDate(a.payment.paidOn)}</a>, value: `${money(a.amount)}${Number(a.refunded) ? ` (${money(a.refunded)} refunded)` : ""}` }))} /></>}
+          </div>
         </ModalBody>
         <ModalFooter>
           <ModalClose />
@@ -66,7 +70,7 @@ export function PaymentModal({ id, onClose }: { id: string; onClose: () => void 
     <Modal title={p?.receiptNumber ?? "Payment"} description={p ? `${p.student.fullName}, ${p.student.admissionNumber}` : "Loading details"} onClose={onClose}>
       {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !p ? <ModalBody><FormSkeleton rows={5} /></ModalBody> : (
         <>
-        <ModalBody className="space-y-3 px-0 pt-1 [&_dl]:sm:grid-cols-1">
+        <ModalBody className="space-y-3 px-2 py-1 pb-4">
           <Facts items={[["Amount", money(p.amount)], ["Refunded", Number(p.refunded) ? money(p.refunded) : null], ["Kept as advance", Number(p.unallocated) ? money(p.unallocated) : null], ["Date", formatDate(p.paidOn)], ["Method", humanize(p.method)], ["Reference", p.reference], ["Note", p.note], ["Received by", p.receiver?.name ?? (p.method === "razorpay" ? "Online" : null)]]} />
           <h3 className="border-t px-4 pt-3 text-sm font-semibold">Used for</h3><Lines rows={p.allocations.map((a) => ({ key: a.id, label: `${a.invoice.title} (${a.invoice.invoiceNumber})`, value: money(a.amount) }))} />
           {p.refunds.length > 0 && <><h3 className="border-t px-4 pt-3 text-sm font-semibold">Refunds</h3><ul className="px-4 text-sm">{p.refunds.map((f) => <li key={f.id} className="flex items-center justify-between gap-3 py-1.5"><span className="min-w-0">{f.reason}</span><span className="flex items-center gap-2 tabular-nums">{money(f.amount)}<StatusBadge status={f.status} />{f.status === "pending" && can("fee.refund") && <Button size="sm" variant="ghost" onClick={() => void check(f.id)}>Check</Button>}</span></li>)}</ul></>}

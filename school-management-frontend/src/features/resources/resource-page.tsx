@@ -67,7 +67,7 @@ export function ResourcePage<R extends GridRow>({ resource, extraActions, embedd
   }), [resource, extraActions, can]);
   return (
     <>
-      {embedded ? <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">{resource.title}</h3>{add}</div> : <PageHeader title={resource.title} description={resource.description} actions={add} />}
+      {embedded ? <div className="mb-2.5 flex items-center justify-between"><h3 className="font-heading text-base font-semibold">{resource.title}</h3>{add}</div> : <PageHeader title={resource.title} description={resource.description} actions={add} />}
       <CommonDataGrid config={config} embedded={embedded} />
       {open && <ResourceModal resource={resource} id={open} onClose={() => setOpen(undefined)} />}
       {removing && <ConfirmDialog open onOpenChange={(o) => !o && setRemoving(undefined)} destructive title={`Delete ${String(removing.name ?? "this record")}?`} description="This cannot be undone. A record that is used elsewhere cannot be deleted." confirmLabel="Delete"

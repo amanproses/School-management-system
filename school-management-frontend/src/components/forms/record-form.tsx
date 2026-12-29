@@ -58,7 +58,7 @@ export function outside(f: FormField, values: Values): string | undefined {
   if (max !== undefined && as(value, max) > max) return isDate ? `Must be ${nice(max)} or earlier` : `Must be at most ${nice(max)}`;
   return undefined;
 }
-export interface FieldGroup { title?: string; fields: FormField[] }
+export interface FieldGroup { title?: string; /** One line under the title of a long form's section */ description?: string; fields: FormField[] }
 type FormSchema = z.ZodType<Values, Values>;
 /** Lets a plain object schema be used where the field names are only known at run time. */
 export const formSchema = (schema: z.ZodType) => schema as unknown as FormSchema;
@@ -148,14 +148,16 @@ export function RecordForm({ groups, schema, defaults = {}, record, submitLabel,
     const fields = g.fields.map(field);
     if (!fields.some(Boolean)) return null;
     return (
-      <section key={g.title ?? i} aria-labelledby={g.title ? `${heading}-${i}` : undefined} className={cn(layout === "page" && "rounded-lg border bg-card p-4")}>
-        {g.title && <h2 id={`${heading}-${i}`} className="mb-3 text-sm font-semibold">{g.title}</h2>}
-        <div className={cn("grid items-start gap-4", layout === "page" || size === "lg" ? "sm:grid-cols-2 lg:grid-cols-3" : size === "md" && g.fields.length > 1 && "sm:grid-cols-2")}>{fields}</div>
+      <section key={g.title ?? i} aria-labelledby={g.title ? `${heading}-${i}` : undefined} className={cn(layout === "page" && "grid gap-x-8 gap-y-4 px-5 py-5 lg:grid-cols-[12rem_1fr]")}>
+        {g.title && (layout === "page"
+          ? <div className="lg:pt-1"><h2 id={`${heading}-${i}`} className="flex items-center gap-2.5 text-[15px] font-semibold"><span aria-hidden className="h-4 w-1 rounded-full bg-area" />{g.title}</h2>{g.description && <p className="mt-1 text-xs text-muted-foreground">{g.description}</p>}</div>
+          : <h2 id={`${heading}-${i}`} className="mb-3.5 flex items-center gap-3 text-sm font-semibold text-area after:h-px after:flex-1 after:bg-border">{g.title}</h2>)}
+        <div className={cn("grid min-w-0 items-start gap-4", !g.title && layout === "page" && "lg:col-span-2", layout === "page" || size === "lg" ? "sm:grid-cols-2 lg:grid-cols-3" : size === "md" && g.fields.length > 1 && "sm:grid-cols-2")}>{fields}</div>
       </section>
     );
   });
   return <FormLimits schema={schema}>{layout === "page" ? (
-    <form onSubmit={(e) => void submit(e)} noValidate className="max-w-4xl space-y-4">{children}{body}<div className="flex justify-end gap-2">{buttons}</div></form>
+    <form onSubmit={(e) => void submit(e)} noValidate className="max-w-6xl space-y-4">{children}<div className="erp-card rounded-xl"><div className="stagger divide-y">{body}</div><div className="sticky bottom-0 z-10 flex justify-end gap-2 rounded-b-xl border-t bg-card/95 px-5 py-3 backdrop-blur">{buttons}</div></div></form>
   ) : (
     <ModalForm onSubmit={(e) => void submit(e)}>
       <ModalBody className="space-y-6">{body}{children}</ModalBody>

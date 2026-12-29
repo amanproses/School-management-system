@@ -1,7 +1,7 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImageUp, Trash2 } from "lucide-react";
+import { ImageUp, School as School2, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/feedback/states";
 import { FormLimits, showFormError, TextField } from "@/components/forms/fields";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
+import { Panel } from "@/features/records/panels";
 import { emailText, optionalPin, optionalText, phoneText, requiredText } from "@/features/resources/schemas";
 import { api, fileUrl, messageOf, uploadFile } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -51,13 +52,13 @@ function LogoEditor({ logoFileId }: { logoFileId: string | null }) {
     toast.success("Logo updated");
   });
   return (
-    <div className="flex items-center gap-4">
-      <div className="flex size-20 items-center justify-center rounded-lg border bg-muted">
+    <div className="flex flex-wrap items-center gap-4">
+      <div className="squared flex size-28 shrink-0 items-center justify-center rounded-xl border bg-muted">
         {/* Private file behind the session cookie, so the image optimizer cannot fetch it. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {logoFileId ? <img src={fileUrl(logoFileId)} alt="School logo" className="size-full rounded-lg object-contain" /> : <ImageUp aria-hidden className="size-6 text-muted-foreground" />}
       </div>
-      <div className="space-y-2">
+      <div className="min-w-44 flex-1 space-y-3">
         <p className="text-xs text-muted-foreground">PNG, JPG or WebP, up to 2 MB. A square image works best.</p>
         {can("school.update") && <div className="flex gap-2">
           <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="School logo" tabIndex={-1} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void upload(file); }} />
@@ -75,5 +76,5 @@ export function ProfileSection({ part }: { part: "details" | "logo" }) {
   return part === "logo" ? <LogoEditor logoFileId={data.logoFileId} /> : <DetailsForm school={data} />;
 }
 export function SchoolProfilePage() {
-  return <><PageHeader title="School profile" description="Shown on receipts, report cards and to parents" /><div className="max-w-2xl space-y-4"><section className="rounded-lg border bg-card p-4"><h2 className="mb-3 text-sm font-semibold">Logo</h2><ProfileSection part="logo" /></section><section className="rounded-lg border bg-card p-4"><h2 className="mb-3 text-sm font-semibold">Details</h2><ProfileSection part="details" /></section></div></>;
+  return <><PageHeader title="School profile" description="Shown on receipts, report cards and to parents" /><div className="stagger grid items-start gap-4 lg:grid-cols-[1fr_20rem]"><Panel title="Details" icon={School2}><div className="p-5"><ProfileSection part="details" /></div></Panel><Panel title="Logo" icon={ImageUp}><div className="p-5"><ProfileSection part="logo" /></div></Panel></div></>;
 }

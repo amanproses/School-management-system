@@ -70,7 +70,7 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
           <SelectField control={control} name="classId" label="Class" required options={classes.data ?? []} />
           <TextField control={control} name="name" label="Name" required className="sm:col-span-2" />
         </div>
-        <section className="space-y-2">
+        <section className="space-y-2.5 rounded-xl border bg-muted/30 p-4">
           <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Fees</h3><span className="text-sm tabular-nums">{money(fees)}</span></div>
           {items.fields.map((f, i) => (
             <div key={f.id} className="flex items-start gap-2">
@@ -82,7 +82,7 @@ function StructureEditor({ record, onClose }: { record?: Detail; onClose: () => 
           {listError("items")}
           <Button type="button" variant="outline" size="sm" onClick={() => items.append({ categoryId: "", amount: "" })}><Plus /> Add fee</Button>
         </section>
-        <section className="space-y-2">
+        <section className="space-y-2.5 rounded-xl border bg-muted/30 p-4">
           <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Installments</h3><span className={due === fees ? "text-sm tabular-nums" : "text-sm text-warning tabular-nums"}>{due === fees ? money(due) : `${money(Math.abs(fees - due))} ${due < fees ? "left to assign" : "too much"}`}</span></div>
           {installments.fields.map((f, i) => (
             <div key={f.id} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
@@ -122,7 +122,7 @@ export function FeeStructuresPage({ embedded }: { embedded?: boolean }) {
     module: "fee-structures", title: "Fee structures", endpoint: "/fee-setup/structures", defaultSort: "sessionStart:desc,classOrder:asc", onRowOpen: can("fee.create") ? (r) => setOpen(r.id) : undefined,
     empty: { title: "No fee structures yet", description: "Add fee categories first, then set the fees for each class." },
     columns: [
-      { key: "name", header: "Name", type: "text", width: 200, pinned: "start" }, { key: "className", header: "Class", type: "text", width: 150 }, { key: "sessionName", header: "Session", type: "text", width: 130 }, { key: "totalAmount", header: "Total", type: "money", width: 140 },
+      { key: "name", header: "Name", type: "text", width: 200, pinned: "start" }, { key: "className", header: "Class", type: "text", width: 160, mark: "thing" }, { key: "sessionName", header: "Session", type: "text", width: 130 }, { key: "totalAmount", header: "Total", type: "money", width: 140 },
       { key: "isActive", header: "Status", type: "boolean", width: 110, render: (r) => <StatusBadge status={r.isActive ? "active" : "inactive"} /> },
     ],
     rowActions: [{ label: "Edit", icon: Pencil, permission: "fee.create", onSelect: (r) => setOpen(r.id) }, { label: "Delete", icon: Trash2, permission: "fee.create", destructive: true, onSelect: setRemoving }],
@@ -130,7 +130,7 @@ export function FeeStructuresPage({ embedded }: { embedded?: boolean }) {
   const add = can("fee.create") && <Button size="sm" onClick={() => setOpen("new")}><Plus /> Add fee structure</Button>;
   return (
     <>
-      {embedded ? <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Fee structures</h3>{add}</div> : <PageHeader title="Fee structures" description="What each class pays, and when" actions={add} />}
+      {embedded ? <div className="mb-2.5 flex items-center justify-between"><h3 className="font-heading text-base font-semibold">Fee structures</h3>{add}</div> : <PageHeader title="Fee structures" description="What each class pays, and when" actions={add} />}
       <CommonDataGrid config={config} embedded={embedded} />
       {open && <StructureModal id={open} onClose={() => setOpen(undefined)} />}
       {removing && <ConfirmDialog open onOpenChange={(o) => !o && setRemoving(undefined)} destructive title={`Delete ${String(removing.name)}?`} description="This cannot be undone." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/fee-setup/structures/${removing.id}`); toast.success("Fee structure deleted"); await client.invalidateQueries({ queryKey: ["grid"] }); }} />}

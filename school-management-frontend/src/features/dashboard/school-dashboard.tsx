@@ -1,13 +1,15 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { BookMarked, BookUser, Bus, CalendarCheck2, GraduationCap, Wallet } from "lucide-react";
-import { AttendanceByClassChart, AttendanceDonut, ClassDistributionChart, FeeCollectionChart } from "@/components/dashboard/charts";
-import { FormSkeleton } from "@/components/feedback/loaders";
+import { BarChart3, BookMarked, BookUser, Bus, CalendarCheck2, GraduationCap, Wallet } from "lucide-react";
+import { AttendanceByClass, AttendanceDonut, ClassDistributionChart, FeeCollectionChart } from "@/components/dashboard/charts";
+import { DashboardSkeleton } from "@/components/feedback/loaders";
 import { ErrorState } from "@/components/feedback/states";
+import { SplitBar, Stat, StatRow } from "@/components/visual/figures";
 import { api } from "@/lib/api";
 import { formatMoney, shortMoney } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { Figure, Nothing, Notices, Widget, type Notice } from "./widgets";
+import { cn } from "@/lib/utils";
+import { Nothing, Notices, Widget, type Notice } from "./widgets";
 
 interface Overview {
   people?: { students: number; staff: number; pendingAdmissions: number; pendingLeaves: number };
@@ -28,39 +30,48 @@ export function SchoolDashboard({ notices, compact }: { notices: Notice[]; /** L
   const { data: academic } = useQuery({ queryKey: ["report", "academic"], enabled: !compact && can("reports.view"), queryFn: () => api.get<Academic>("/reports/academic") });
   const { data: admin } = useQuery({ queryKey: ["report", "administrative"], enabled: can("reports.administrative"), queryFn: () => api.get<Admin>("/reports/administrative") });
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
-  if (!o) return <FormSkeleton rows={6} />;
+  if (!o) return <DashboardSkeleton />;
   const short = (v: string) => shortMoney(v, school?.currency, school?.locale);
   const full = (v: string) => formatMoney(v, school?.currency, school?.locale);
   const { people, attendanceToday: day, fees, library, transport } = o;
+  const waiting = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : undefined);
   const figures = [
-    people && can("student.view") && <Figure key="students" label="Active students" value={people.students.toLocaleString("en-IN")} hint={`${people.pendingAdmissions} admissions in progress`} href="/app/students" icon={GraduationCap} />,
-    people && can(["employee.view", "teacher.view"]) && <Figure key="staff" label="Active staff" value={people.staff.toLocaleString("en-IN")} hint={`${people.pendingLeaves} leave requests waiting`} href="/app/staff" icon={BookUser} />,
-    day && !compact && <Figure key="attendance" label="Attendance today" value={day.rate === null ? "–" : `${Math.round(day.rate)}%`} hint={day.marked ? `${day.marked} students marked` : "Not marked yet"} href="/app/attendance" icon={CalendarCheck2} />,
-    fees && <Figure key="fees" label="Collected this month" value={short(fees.collectedMonth)} hint={Number(fees.overdue) ? `${short(fees.overdue)} overdue` : "Nothing overdue"} alert={Number(fees.overdue) > 0} href="/app/fees/invoices" icon={Wallet} />,
-    library && <Figure key="library" label="Library books issued" value={String(library.issued)} hint={library.overdue ? `${library.overdue} overdue` : `${library.totalCopies} copies in all`} alert={library.overdue > 0} href="/app/library/issues" icon={BookMarked} />,
-    transport && <Figure key="transport" label="Students on the bus" value={String(transport.riders)} hint={`${transport.routes} routes, ${transport.vehicles} vehicles`} href="/app/transport" icon={Bus} />,
+    people && can("student.view") && <Stat key="students" area="people" label="Active students" value={people.students.toLocaleString("en-IN")} hint={waiting(people.pendingAdmissions, "admission in progress", "admissions in progress") ?? "No admissions waiting"} href="/app/students" icon={GraduationCap} />,
+    people && can(["employee.view", "teacher.view"]) && <Stat key="staff" area="academics" label="Active staff" value={people.staff.toLocaleString("en-IN")} hint={waiting(people.pendingLeaves, "leave request waiting", "leave requests waiting") ?? "No leave requests"} href="/app/staff" icon={BookUser} />,
+    day && !compact && <Stat key="attendance" area="classroom" label="Attendance today" value={day.rate === null ? "–" : `${Math.round(day.rate)}%`} hint={day.marked ? `${day.marked} students marked` : "Not marked yet"} href="/app/attendance" icon={CalendarCheck2} />,
+    fees && <Stat key="fees" area="fees" label="Collected this month" value={short(fees.collectedMonth)} hint={Number(fees.overdue) ? `${short(fees.overdue)} overdue` : "Nothing overdue"} alert={Number(fees.overdue) > 0} href="/app/fees/invoices" icon={Wallet} />,
+    library && <Stat key="library" area="exams" label="Library books issued" value={String(library.issued)} hint={library.overdue ? `${library.overdue} overdue` : `${library.totalCopies} copies in all`} alert={library.overdue > 0} href="/app/library/issues" icon={BookMarked} />,
+    transport && <Stat key="transport" area="campus" label="Students on the bus" value={String(transport.riders)} hint={`${transport.routes} routes, ${transport.vehicles} vehicles`} href="/app/transport" icon={Bus} />,
   ].filter(Boolean);
-  const wide = financial ? "lg:col-span-2" : undefined;
+  const totals = financial?.totals;
+  const main = [
+    financial && totals && (
+      <Widget key="fees" title="Fee collection" description="Received each month, refunds taken off" area="fees" icon={Wallet} href="/app/reports" link="Report">
+        {financial.byMonth.length ? <FeeCollectionChart data={financial.byMonth} currency={school?.currency} locale={school?.locale} /> : <Nothing>No payments yet.</Nothing>}
+        <div className="mt-4 border-t pt-4">
+          <p className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 text-sm"><span className="text-muted-foreground">Billed this session</span><span className="font-semibold tabular-nums">{full(totals.billed)}</span></p>
+          <SplitBar label="Billed fees" parts={[
+            { name: "Collected", value: Number(totals.paid), text: full(totals.paid), color: "var(--success)" },
+            { name: "Not due yet", value: Math.max(0, Number(totals.balance) - Number(totals.overdue)), text: full(String(Math.max(0, Number(totals.balance) - Number(totals.overdue)))), color: "var(--marigold)" },
+            { name: "Overdue", value: Number(totals.overdue), text: full(totals.overdue), color: "var(--destructive)" },
+          ]} />
+        </div>
+      </Widget>
+    ),
+    admin && admin.studentsByClass.length > 0 && <Widget key="classes" title="Students by class" area="people" icon={GraduationCap} href="/app/reports" link="Report"><ClassDistributionChart data={admin.studentsByClass} /></Widget>,
+  ].filter(Boolean);
+  const side = [
+    day && !compact && <Widget key="today" title="Attendance today" area="classroom" icon={CalendarCheck2} href="/app/attendance"><AttendanceDonut {...day} /></Widget>,
+    academic && academic.attendanceByClass.length > 0 && <Widget key="average" title="Attendance by class" description="Average this session" area="classroom" icon={BarChart3} href="/app/reports" link="Report"><AttendanceByClass data={academic.attendanceByClass} /></Widget>,
+    !compact && <Notices key="notices" notices={notices} />,
+  ].filter(Boolean);
   return (
     <>
-      {figures.length > 0 && <section aria-label="Key figures" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">{figures}</section>}
-      <div className="grid gap-4 lg:grid-cols-3">
-        {financial && (
-          <Widget title="Fee collection" description="Received each month, refunds taken off" href="/app/reports" link="Report" className={wide}>
-            {financial.byMonth.length ? <FeeCollectionChart data={financial.byMonth} currency={school?.currency} locale={school?.locale} /> : <Nothing>No payments yet.</Nothing>}
-            <dl className="mt-3 grid grid-cols-1 gap-3 border-t pt-3 text-sm sm:grid-cols-3">{([["Billed", financial.totals.billed], ["Collected", financial.totals.paid], ["Overdue", financial.totals.overdue]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-2 sm:block"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-semibold tabular-nums">{full(v)}</dd></div>)}</dl>
-          </Widget>
-        )}
-        {day && !compact && <Widget title="Attendance today" href="/app/attendance"><AttendanceDonut {...day} /></Widget>}
-        {admin && admin.studentsByClass.length > 0 && (
-          <Widget title="Students by class" className="lg:col-span-2" href="/app/reports" link="Report">
-            <p className="mb-1 flex gap-4 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-chart-1" /> Male</span><span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-chart-4" /> Female</span></p>
-            <ClassDistributionChart data={admin.studentsByClass} />
-          </Widget>
-        )}
-        {academic && academic.attendanceByClass.length > 0 && <Widget title="Attendance by class" description="Average this session" href="/app/reports" link="Report"><AttendanceByClassChart data={academic.attendanceByClass} /></Widget>}
-        <Notices notices={notices} className={figures.length === 0 ? "lg:col-span-2" : undefined} />
-      </div>
+      {figures.length > 0 && <StatRow className={cn("sm:grid-cols-3 lg:grid-cols-3", figures.length === 2 && "sm:grid-cols-2 lg:grid-cols-2", figures.length === 4 && "sm:grid-cols-2 lg:grid-cols-4", figures.length > 4 && "2xl:grid-cols-6")}>{figures}</StatRow>}
+      {main.length > 0
+        ? side.length > 0 ? <div className="grid items-start gap-4 lg:grid-cols-3"><div className="stagger space-y-4 lg:col-span-2">{main}</div><div className="stagger space-y-4">{side}</div></div>
+          : <div className={cn("stagger grid items-start gap-4", main.length > 1 && "lg:grid-cols-2")}>{main}</div>
+        : <div className="stagger grid items-start gap-4 lg:grid-cols-2">{side}</div>}
     </>
   );
 }

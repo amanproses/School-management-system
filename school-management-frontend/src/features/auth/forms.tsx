@@ -27,21 +27,13 @@ import { emailOnlySchema, loginSchema, safeNext, setPasswordSchema } from "./sch
 
 const Heading = ({
   title,
-  badge,
   children,
 }: {
   title: string;
-  badge?: string;
   children?: ReactNode;
 }) => (
   <div data-auth-item className="mb-6">
-    {badge && (
-      <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-accent px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-primary">
-        <span className="size-1.5 rounded-full bg-primary" />
-        {badge}
-      </span>
-    )}
-    <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
+    <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
     {children && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{children}</p>}
   </div>
 );
@@ -58,7 +50,7 @@ const TextLink = ({ href, children }: { href: string; children: ReactNode }) => 
 function useAuthEntrance(ref: React.RefObject<HTMLFormElement | null>) {
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = gsap.context(() => {
       gsap.from("[data-auth-item]", {
         y: 14,
@@ -164,7 +156,7 @@ export function LoginForm() {
       noValidate
       className="space-y-4"
     >
-      <Heading title="Sign in" badge="Campus Portal">
+      <Heading title="Sign in">
         Enter your credentials to access your school workspace.
       </Heading>
 
@@ -172,7 +164,7 @@ export function LoginForm() {
         <div
           key={shakeKey}
           role="alert"
-          className="animate-auth-shake flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-700 dark:text-rose-300"
+          className="animate-auth-shake flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/8 px-3.5 py-2.5 text-sm text-destructive"
         >
           <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{problem}</span>
@@ -229,7 +221,7 @@ export function LoginForm() {
         <LoadingButton
           type="submit"
           size="lg"
-          className="btn-sheen brand-gradient h-11 w-full rounded-xl border-0 text-sm font-semibold text-white shadow-md shadow-primary/25 transition-all hover:opacity-95 hover:shadow-lg hover:shadow-primary/30"
+          className="btn-sheen h-11 w-full rounded-xl text-sm font-semibold"
           loading={formState.isSubmitting || (formState.isSubmitSuccessful && !problem)}
         >
           <span>Sign in</span>
@@ -264,7 +256,7 @@ export function ForgotPasswordForm() {
   if (sent) {
     return (
       <div className="space-y-4">
-        <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+        <div className="flex size-12 items-center justify-center rounded-2xl bg-success/12 text-success">
           <CheckCircle2 className="size-6" />
         </div>
         <Heading title="Check your email">
@@ -286,7 +278,7 @@ export function ForgotPasswordForm() {
 
   return (
     <form ref={formRef} onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
-      <Heading title="Reset your password" badge="Account Recovery">
+      <Heading title="Reset your password">
         Enter your email and we will send you a link.
       </Heading>
       <Controller
@@ -310,7 +302,7 @@ export function ForgotPasswordForm() {
         <LoadingButton
           type="submit"
           size="lg"
-          className="btn-sheen brand-gradient h-11 w-full rounded-xl border-0 font-semibold text-white shadow-md shadow-primary/25"
+          className="btn-sheen h-11 w-full rounded-xl font-semibold"
           loading={formState.isSubmitting}
         >
           Send link
@@ -347,7 +339,7 @@ export function SetPasswordForm({ purpose }: { purpose: "activate" | "reset-pass
   if (done) {
     return (
       <div className="space-y-4">
-        <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+        <div className="flex size-12 items-center justify-center rounded-2xl bg-success/12 text-success">
           <CheckCircle2 className="size-6" />
         </div>
         <Heading title={activating ? "Your account is ready" : "Password changed"}>
@@ -360,7 +352,7 @@ export function SetPasswordForm({ purpose }: { purpose: "activate" | "reset-pass
   if (!token || account.error) {
     return (
       <div className="space-y-4">
-        <div className="flex size-12 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+        <div className="flex size-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
           <ShieldAlert className="size-6" />
         </div>
         <Heading title="This link does not work">
@@ -385,7 +377,6 @@ export function SetPasswordForm({ purpose }: { purpose: "activate" | "reset-pass
     <form ref={formRef} onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
       <Heading
         title={activating ? `Welcome, ${account.data?.name ?? ""}` : "Choose a new password"}
-        badge={activating ? "Activate Account" : "Security"}
       >
         {activating ? `Choose a password for ${account.data?.email ?? "your account"}.` : undefined}
       </Heading>
@@ -424,7 +415,7 @@ export function SetPasswordForm({ purpose }: { purpose: "activate" | "reset-pass
         <LoadingButton
           type="submit"
           size="lg"
-          className="btn-sheen brand-gradient h-11 w-full rounded-xl border-0 font-semibold text-white shadow-md shadow-primary/25"
+          className="btn-sheen h-11 w-full rounded-xl font-semibold"
           loading={formState.isSubmitting}
         >
           {activating ? "Activate account" : "Change password"}

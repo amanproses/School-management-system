@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Modal, ModalBody, ModalClose, ModalFooter, ModalForm, useModalForm } from "@/components/ui/modal";
 import { useOptions } from "@/components/forms/record-form";
+import { Facts } from "@/features/records/panels";
 import { choice, codeText } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -41,7 +42,7 @@ function ApproveForm({ app, facts, onClose, onReject }: { app: Application; fact
     <FormLimits schema={approveSchema}><ModalForm onSubmit={(e) => void submit(e)}>
       <ModalBody className="space-y-4">
         {facts}
-        {app.adminEmailInUse && <p role="alert" className="rounded-md border border-warning/25 bg-warning/8 px-3 py-2 text-sm text-warning">{app.adminEmail} already has an account, so approval will fail. Ask the school to apply with another administrator email.</p>}
+        {app.adminEmailInUse && <p role="alert" className="rounded-lg border border-warning/30 bg-warning/8 px-3 py-2 text-sm text-warning">{app.adminEmail} already has an account, so approval will fail. Ask the school to apply with another administrator email.</p>}
         <TextField control={control} name="code" label="School code" required hint="Short and unique. It cannot be changed later." /><SelectField control={control} name="planId" label="Plan" required options={plans.data ?? []} />
       </ModalBody>
       <ModalFooter><ModalClose /><Button type="button" variant="outline" onClick={onReject}>Reject instead</Button><LoadingButton type="submit" loading={formState.isSubmitting} disabled={app.adminEmailInUse}>Approve school</LoadingButton></ModalFooter>
@@ -67,7 +68,7 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
   const [rejecting, setRejecting] = useState(false);
   const { data: app, error, refetch } = useQuery({ queryKey: ["application", id], queryFn: () => api.get<Application>(`/platform/registrations/${id}`), staleTime: 0 });
   const rows = app && ([["School email", app.schoolEmail], ["School phone", app.schoolPhone], ["Address", [app.addressLine, app.city, app.state, app.postalCode].filter(Boolean).join(", ")], ["Board", app.board], ["Students", app.expectedStudents], ["Administrator", app.adminName], ["Administrator email", app.adminEmail], ["Administrator phone", app.adminPhone], ["Received", formatDateTime(app.createdAt)], ["Rejection reason", app.reviewNote]] as const).filter(([, v]) => v);
-  const facts = app && rows && <dl className="divide-y border-b text-sm"><div className="flex justify-between py-2"><dt className="text-muted-foreground">Status</dt><dd><StatusBadge status={app.status} /></dd></div>{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 text-right break-words">{v}</dd></div>)}</dl>;
+  const facts = app && rows && <div className="-mx-2 rounded-xl border bg-muted/30"><Facts items={[["Status", <StatusBadge key="s" status={app.status} />], ...rows.map(([k, v]) => [k, v] as [string, ReactNode])]} /></div>;
   return (
     <Modal title={app?.schoolName ?? "Application"} description="School application" onClose={onClose}>
       {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !app || !rows ? <ModalBody><FormSkeleton rows={6} /></ModalBody>
@@ -81,8 +82,8 @@ export function ApplicationsPage() {
   const [config] = useState<GridConfig<GridRow>>(() => ({
     module: "registrations", title: "School applications", endpoint: "/platform/registrations", defaultSort: "createdAt:desc", onRowOpen: (r) => setOpen(r.id), empty: { title: "No applications yet", description: "Schools apply from the public registration page." },
     columns: [
-      { key: "schoolName", header: "School", type: "text", width: 240, pinned: "start" }, { key: "status", header: "Status", type: "enum", width: 120, options: ["pending", "approved", "rejected"].map((v) => ({ value: v, label: v[0]!.toUpperCase() + v.slice(1) })), render: (r) => <StatusBadge status={String(r.status)} /> },
-      { key: "city", header: "City", type: "text", width: 130 }, { key: "expectedStudents", header: "Students", type: "number", width: 110 }, { key: "adminName", header: "Administrator", type: "text", width: 180 }, { key: "adminEmail", header: "Administrator email", type: "text", width: 230 }, { key: "createdAt", header: "Received", type: "datetime", width: 180 }, { key: "reviewedAt", header: "Reviewed", type: "datetime", width: 180, hidden: true },
+      { key: "schoolName", header: "School", type: "text", width: 240, pinned: "start", mark: "thing" }, { key: "status", header: "Status", type: "enum", width: 120, options: ["pending", "approved", "rejected"].map((v) => ({ value: v, label: v[0]!.toUpperCase() + v.slice(1) })), render: (r) => <StatusBadge status={String(r.status)} /> },
+      { key: "city", header: "City", type: "text", width: 130 }, { key: "expectedStudents", header: "Students", type: "number", width: 110 }, { key: "adminName", header: "Administrator", type: "text", width: 200, mark: "person" }, { key: "adminEmail", header: "Administrator email", type: "text", width: 230 }, { key: "createdAt", header: "Received", type: "datetime", width: 180 }, { key: "reviewedAt", header: "Reviewed", type: "datetime", width: 180, hidden: true },
     ],
   }));
   return <><PageHeader title="School applications" description="Review schools that want to join" /><CommonDataGrid config={config} />{open && <ApplicationModal id={open} onClose={() => setOpen(undefined)} />}</>;

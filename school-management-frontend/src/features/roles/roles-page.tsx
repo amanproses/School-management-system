@@ -27,6 +27,7 @@ import {
   ModalForm,
   useModalForm,
 } from "@/components/ui/modal";
+import { Meter, share } from "@/components/visual/figures";
 import { api } from "@/lib/api";
 import { humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -101,18 +102,19 @@ function PermissionMatrix({
                 .map((p) => p.code);
               const count = items.filter((p) => held.has(p.code)).length;
               return (
-                <fieldset key={module} className="rounded-md border">
+                <fieldset key={module} className="overflow-hidden rounded-xl border">
                   <legend className="sr-only">{humanize(module)}</legend>
-                  <label className="flex items-center gap-2.5 border-b bg-muted/60 px-3 py-1.5 text-sm font-medium">
+                  <label className="flex items-center gap-2.5 border-b bg-area/7 px-4 py-2.5 text-sm font-semibold">
                     <Checkbox
                       disabled={locked || !grantable.length}
                       checked={count === items.length}
                       indeterminate={count > 0 && count < items.length}
                       onCheckedChange={(on) => set(grantable, on)}
                     />
-                    {humanize(module)}
+                    <span className="flex-1">{humanize(module)}</span>
+                    <span aria-hidden className="flex w-28 items-center gap-2 text-xs font-normal text-muted-foreground tabular-nums"><Meter value={share(count, items.length)} className="flex-1" />{count}/{items.length}</span>
                   </label>
-                  <div className="grid gap-x-3 px-3 py-1.5 sm:grid-cols-2">
+                  <div className="grid gap-x-3 px-4 py-2 sm:grid-cols-2">
                     {items.map((p) => (
                       <label
                         key={p.code}
@@ -289,6 +291,7 @@ export function RolesPage() {
           type: "text",
           width: 220,
           pinned: "start",
+          mark: "thing",
         },
         { key: "description", header: "Description", type: "text", width: 300 },
         {

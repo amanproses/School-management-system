@@ -45,6 +45,9 @@ Demo accounts: `<role>@greenfield.test` and `<role>@riverside.test`, for example
 - The connection uses READ COMMITTED so that reads after a row lock see committed data.
 - `MAIL_DRIVER=log` writes mail to `school-management-backend/storage/mail`. The onboarding browser test reads its activation link there.
 - Forms: use `RecordForm` or `FormModal` with field definitions (a hand-built form goes in `Modal` from `components/ui/modal.tsx` and calls `useModalForm`, which guards unsaved input), `LookupField` for long lists, and `features/records/panels.tsx` for facts, photos, documents and portal accounts.
+- Look and feel ("Exercise book"): ink blue and pencil marigold, Lexend headings, Geist text. Each part of the school has its own colour. `navigation.ts` gives every menu group an `area`, `AppShell` sets `data-area` on the body, and `bg-area`, `text-area` and `text-area-contrast` follow it. Do not write colours into pages.
+- `components/visual/` holds the shared figures: `StatRow`/`Stat`, `Meter`, `MeterList`, `Ring`, `SplitBar`, `DateLeaf`, `Stages`, `PersonMark`, `ThingMark`, `CountUp`. Grid columns take `mark: "person"` or `mark: "thing"`. The Three.js desk (`SchoolArt`) loads only on wide screens, after the page.
+- Entrances use the CSS classes `stagger` and `fade-rows`. GSAP is for counting figures and the greeting. All of it stops under reduced motion.
 - `StatusPicker` and the day sheet in `features/staff/staff-attendance.tsx` are the pattern for student attendance.
 - The demo seeder adds classes, staff and students once to each demo school that has no session yet.
 - Use `embedded` for a data grid that shares a page with another, or they share URL state.

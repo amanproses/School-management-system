@@ -14,6 +14,7 @@ import { Panel } from "@/features/records/panels";
 import { Pick } from "@/components/forms/pick";
 import { api, messageOf } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export interface Paper { id: string; classId: string; subjectId: string; date: string; startsAt: string; endsAt: string; roomId: string | null; maxMarks: string; passMarks: string; subject: { name: string }; room: { name: string } | null }
 interface Row { on: boolean; date: string; startsAt: string; endsAt: string; roomId: string; maxMarks: string; passMarks: string }
@@ -71,8 +72,8 @@ export function PapersEditor({ exam, classId, className, papers, onClose, onSave
   return (
     <Panel title={`Papers for ${className}`} actions={on.length > 1 && <Button size="sm" variant="outline" onClick={spread}><CalendarRange /> One paper a day</Button>}>
       {list.length === 0 ? <EmptyState title="This class has no subjects" description="Add subjects to the class first." className="py-8" /> : <ul className="divide-y">{list.map((r) => (
-        <li key={r.subjectId} className="space-y-2 px-4 py-3">
-          <label className="flex w-fit items-center gap-2 text-sm font-medium"><Checkbox checked={r.on} disabled={fixed} onCheckedChange={(v) => set(r.subjectId, { on: Boolean(v) })} />{r.name}</label>
+        <li key={r.subjectId} className={cn("space-y-2.5 px-4 py-3 transition-colors", r.on && "bg-area/4")}>
+          <label className="flex w-fit items-center gap-2 text-sm font-semibold"><Checkbox checked={r.on} disabled={fixed} onCheckedChange={(v) => set(r.subjectId, { on: Boolean(v) })} />{r.name}</label>
           {r.on && <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{field(r, "date", "Date")}{field(r, "startsAt", "Starts")}{field(r, "endsAt", "Ends")}{field(r, "maxMarks", "Maximum", fixed)}{field(r, "passMarks", "To pass", fixed)}<div className="space-y-1 text-xs font-medium text-secondary-foreground"><span>Room</span><Pick hideLabel label={`Room, ${r.name}`} value={r.roomId || "none"} options={[{ value: "none", label: "None" }, ...(rooms.data ?? [])]} onChange={(v) => set(r.subjectId, { roomId: v === "none" ? "" : v })} /></div></div>}
         </li>))}</ul>}
       {problem && <p role="alert" className="border-t px-4 py-2 text-sm text-destructive">{problem}</p>}

@@ -85,7 +85,7 @@ function UserEditor({ user, roles, onClose }: { user?: UserDetail; roles: Page<R
         {editsRoles ? <CheckboxGroupField control={control} name="roleIds" label="Roles" required options={options} hint="Permissions from every role are combined." />
           : <p className="text-sm text-muted-foreground">{isSelf ? "Another administrator must change your roles." : "Access for parents and students comes from their profile."}</p>}
         {user && user.permissions.length > 0 && (
-          <details className="rounded-md border px-3 py-2 text-sm">
+          <details className="rounded-lg border bg-muted/30 px-4 py-3 text-sm">
             <summary className="cursor-pointer font-medium">{user.permissions.length} permissions in effect</summary>
             <ul className="mt-2 columns-2 gap-4 text-xs text-secondary-foreground">{user.permissions.map((p) => <li key={p} className="break-words">{p}</li>)}</ul>
           </details>
@@ -108,9 +108,9 @@ export function UsersPage({ embedded }: { embedded?: boolean }) {
     module: "users", title: "Users", endpoint: "/users", defaultSort: "name:asc", searchPlaceholder: "Name, email or phone",
     onRowOpen: (row) => setOpen(row.id),
     columns: [
-      { key: "name", header: "Name", type: "text", width: 200, pinned: "start" },
+      { key: "name", header: "Name", type: "text", width: 200, pinned: "start", mark: "person" },
       { key: "email", header: "Email", type: "text", width: 240 },
-      { key: "roles", header: "Roles", type: "text", width: 200, queryable: false, render: (r) => r.roles.join(", ") },
+      { key: "roles", header: "Roles", type: "text", width: 200, queryable: false, render: (r) => <span className="flex gap-1">{r.roles.map((x) => <span key={x} className="rounded-md bg-area/10 px-2 py-0.5 text-xs font-medium">{x}</span>)}</span> },
       { key: "status", header: "Status", type: "enum", width: 110, options: ["active", "invited", "inactive"].map((value) => ({ value, label: humanize(value) })), render: (r) => <StatusBadge status={r.status} /> },
       { key: "userType", header: "Type", type: "enum", width: 100, options: ["staff", "parent", "student"].map((value) => ({ value, label: humanize(value) })) },
       { key: "phone", header: "Phone", type: "text", width: 150 },
@@ -129,7 +129,7 @@ export function UsersPage({ embedded }: { embedded?: boolean }) {
   const deactivating = statusFor?.status !== "inactive";
   return (
     <>
-      {embedded ? <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Users</h3>{add}</div> : <PageHeader title="Users" description="People who can sign in to your school" actions={add} />}
+      {embedded ? <div className="mb-2.5 flex items-center justify-between"><h3 className="font-heading text-base font-semibold">Users</h3>{add}</div> : <PageHeader title="Users" description="People who can sign in to your school" actions={add} />}
       <CommonDataGrid config={config} embedded={embedded} />
       {open && <UserModal id={open} onClose={() => setOpen(undefined)} />}
       {statusFor && <ConfirmDialog open onOpenChange={(o) => !o && setStatusFor(undefined)} destructive={deactivating}

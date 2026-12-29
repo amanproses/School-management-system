@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bus, Pencil, Plus, ReceiptIndianRupee, Trash2, Users } from "lucide-react";
+import { Bus, MapPin, Pencil, Plus, ReceiptIndianRupee, Trash2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChildTabs } from "@/features/records/child-tabs";
+import { Ring, share } from "@/components/visual/figures";
 import { Facts, Panel } from "@/features/records/panels";
 import { asOptions, sessionField } from "@/features/records/people-fields";
 import { ResourcePage, type Resource } from "@/features/resources/resource-page";
@@ -49,7 +50,7 @@ const vehiclesResource: Resource<GridRow> = {
 const driversResource: Resource<GridRow> = {
   key: "drivers", title: "Drivers", singular: "Driver", description: "Drivers and license details", endpoint: "/transport/drivers", manage: "transport.manage", defaultSort: "name:asc", emptyHint: "Add drivers before assigning them to routes.",
   columns: [
-    { key: "name", header: "Name", type: "text", width: 190, pinned: "start" },
+    { key: "name", header: "Name", type: "text", width: 190, pinned: "start", mark: "person" },
     { key: "phone", header: "Phone", type: "text", width: 150 },
     { key: "licenseNumber", header: "License no.", type: "text", width: 150 },
     { key: "licenseExpiresOn", header: "License expiry", type: "date", width: 140 },
@@ -70,7 +71,7 @@ const driversResource: Resource<GridRow> = {
 const routesResource: Resource<GridRow> = {
   key: "transport-routes", title: "Routes", singular: "Route", description: "Bus routes, vehicles and drivers", endpoint: "/transport/routes", manage: "transport.manage", defaultSort: "name:asc", emptyHint: "Create a route and then add its stops.",
   columns: [
-    { key: "name", header: "Route", type: "text", width: 190, pinned: "start" },
+    { key: "name", header: "Route", type: "text", width: 190, pinned: "start", mark: "thing" },
     { key: "vehicleNumber", header: "Vehicle", type: "text", width: 150 },
     { key: "driverName", header: "Driver", type: "text", width: 170 },
     { key: "monthlyFee", header: "Monthly fee", type: "money", width: 130 },
@@ -92,7 +93,7 @@ const routesResource: Resource<GridRow> = {
 const stopsResource: Resource<GridRow> = {
   key: "transport-stops", title: "Stops", singular: "Stop", description: "Pickup and drop stops along each route", endpoint: "/transport/stops", manage: "transport.manage", defaultSort: "sortOrder:asc", emptyHint: "Add stops to a route.",
   columns: [
-    { key: "name", header: "Stop", type: "text", width: 200, pinned: "start" },
+    { key: "name", header: "Stop", type: "text", width: 200, pinned: "start", mark: "thing" },
     { key: "routeName", header: "Route", type: "text", width: 170 },
     { key: "sortOrder", header: "Order", type: "number", width: 90 },
     { key: "monthlyFee", header: "Stop fee", type: "money", width: 120 },
@@ -111,6 +112,16 @@ const stopsResource: Resource<GridRow> = {
 
 interface StudentTransportRecord { id: string; startsOn: string; status: string; session: { name: string }; stop: { name: string; pickupTime: string | null; dropTime: string | null; monthlyFee: string | null }; route: { name: string; monthlyFee: string; vehicle: { registrationNumber: string; model: string | null } | null; driver: { name: string; phone: string } | null } }
 
+/** The two trips of a school day, drawn as a road. */
+const TripLine = ({ pickup, drop, stop }: { pickup: string | null; drop: string | null; stop: string }) => (
+  <ol className="mx-4 mt-4 grid gap-3 sm:grid-cols-2">{([["Pickup", pickup, stop, "School"], ["Drop", drop, "School", stop]] as const).filter(([, time]) => time).map(([label, time, from, to]) => (
+    <li key={label} className="rounded-lg bg-area/8 px-4 py-3 text-sm">
+      <span className="flex items-baseline justify-between"><span className="text-muted-foreground">{label}</span><span className="text-lg font-semibold tabular-nums">{time!.slice(0, 5)}</span></span>
+      <span aria-hidden className="my-2 flex items-center gap-1.5"><span className="size-2.5 rounded-full border-2 border-area" /><span className="grow-x h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--area)_0_8px,transparent_8px_13px)]" /><Bus className="size-4 text-area" /></span>
+      <span className="flex justify-between gap-4 text-xs text-muted-foreground"><span>{from}</span><span className="text-right">{to}</span></span>
+    </li>
+  ))}</ol>
+);
 export function StudentTransportCard({ studentId, title = "Transport" }: { studentId: string; title?: string }) {
   const { school } = useSession();
   const { data, error, refetch } = useQuery({ queryKey: ["transport-student", studentId], queryFn: () => api.get<StudentTransportRecord[]>(`/transport/students/${studentId}`) });
@@ -121,17 +132,17 @@ export function StudentTransportCard({ studentId, title = "Transport" }: { stude
       {data.length === 0 ? <EmptyState title="Not enrolled in school transport" className="py-8" /> : (
         <div className="divide-y">
           {data.map((t) => (
-            <div key={t.id} className="space-y-2 py-2">
-              <div className="flex items-center justify-between px-4">
-                <span className="flex items-center gap-2 text-sm font-medium"><Bus className="size-4 text-primary" /> {t.route.name}, {t.stop.name}</span>
+            <div key={t.id}>
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4">
+                <span className="flex items-center gap-3 text-sm font-semibold"><span aria-hidden className="flex size-10 items-center justify-center rounded-lg bg-area text-area-contrast"><Bus className="size-5" /></span> {t.route.name}, {t.stop.name}</span>
                 <StatusBadge status={t.status} />
               </div>
+              {(t.stop.pickupTime || t.stop.dropTime) && <TripLine pickup={t.stop.pickupTime} drop={t.stop.dropTime} stop={t.stop.name} />}
               <Facts items={[
                 ["Session", t.session.name],
-                ["Pickup", t.stop.pickupTime?.slice(0, 5)],
-                ["Drop", t.stop.dropTime?.slice(0, 5)],
                 ["Vehicle", t.route.vehicle ? `${t.route.vehicle.registrationNumber}${t.route.vehicle.model ? ` (${t.route.vehicle.model})` : ""}` : undefined],
-                ["Driver", t.route.driver ? `${t.route.driver.name}, ${t.route.driver.phone}` : undefined],
+                ["Driver", t.route.driver?.name],
+                ["Driver's phone", t.route.driver && <a className="text-area hover:underline" href={`tel:${t.route.driver.phone}`}>{t.route.driver.phone}</a>],
                 ["Monthly fee", formatMoney(t.stop.monthlyFee ?? t.route.monthlyFee, school?.currency, school?.locale)],
                 ["From", formatDate(t.startsOn)],
               ]} />
@@ -176,7 +187,7 @@ export function TransportPage() {
     module: "student-transport", title: "Transport assignments", endpoint: "/transport/assignments", defaultSort: "fullName:asc", empty: { title: "No students assigned to transport yet" },
     rowActions: manage ? [{ label: "Edit", icon: Pencil, onSelect: (row) => setOpen({ edit: row }) }, { label: "Remove", icon: Trash2, destructive: true, onSelect: (row) => setOpen({ remove: row }) }] : [],
     columns: [
-      { key: "fullName", header: "Student", type: "text", width: 200, pinned: "start" },
+      { key: "fullName", header: "Student", type: "text", width: 210, pinned: "start", mark: "person" },
       { key: "admissionNumber", header: "Admission no.", type: "text", width: 130 },
       { key: "routeName", header: "Route", type: "text", width: 170 },
       { key: "stopName", header: "Stop", type: "text", width: 170 },
@@ -241,17 +252,21 @@ export function RouteDetailPage({ id }: { id: string }) {
   return (
     <>
       <PageHeader title={r.name} description={r.vehicle ? `${r.occupied} of ${r.vehicle.capacity} seats taken` : `${r.occupied} students, no vehicle chosen`} actions={<StatusBadge status={r.isActive ? "active" : "inactive"} />} />
-      <div className="space-y-4">
-        <Panel title="Details"><Facts items={[["Vehicle", r.vehicle && [r.vehicle.registrationNumber, r.vehicle.model].filter(Boolean).join(", ")], ["Driver", r.driver && `${r.driver.name}, ${r.driver.phone}`], ["Monthly fee", money(r.monthlyFee)], ["Morning start", r.morningStart?.slice(0, 5)], ["Afternoon start", r.afternoonStart?.slice(0, 5)]]} /></Panel>
-        <Panel title="Stops and students">
+      <div className="stagger grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
+        <Panel title="Details" icon={Bus}>
+          {r.vehicle && <div className="flex items-center gap-4 border-b px-4 py-4"><Ring size={72} stroke={8} value={share(r.occupied, r.vehicle.capacity)} tone={r.occupied >= r.vehicle.capacity ? "bad" : "area"}><span className="text-base font-semibold">{Math.round(share(r.occupied, r.vehicle.capacity))}%</span></Ring><p className="text-sm"><span className="block font-semibold">{Math.max(0, r.vehicle.capacity - r.occupied)} seats free</span><span className="text-xs text-muted-foreground">The bus holds {r.vehicle.capacity}</span></p></div>}
+          <Facts items={[["Vehicle", r.vehicle && [r.vehicle.registrationNumber, r.vehicle.model].filter(Boolean).join(", ")], ["Driver", r.driver?.name], ["Driver's phone", r.driver && <a className="text-area hover:underline" href={`tel:${r.driver.phone}`}>{r.driver.phone}</a>], ["Monthly fee", money(r.monthlyFee)], ["Morning start", r.morningStart?.slice(0, 5)], ["Afternoon start", r.afternoonStart?.slice(0, 5)]]} />
+        </Panel>
+        <Panel title="Stops and students" icon={MapPin}>
           {r.stops.length === 0 ? <EmptyState title="No stops yet" description="Add them under Routes & stops." className="py-8" /> : (
-            <ol className="divide-y">{r.stops.map((stop, n) => {
+            <ol className="px-4 py-4">{r.stops.map((stop, n) => {
               const here = r.riders.filter((x) => x.stop.id === stop.id);
               return (
-                <li key={stop.id} className="flex gap-3 px-4 py-3">
-                  <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-primary tabular-nums">{n + 1}</span>
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm"><span className="font-medium">{stop.name}</span><span className="text-xs text-muted-foreground tabular-nums">{[stop.pickupTime && `Pickup ${stop.pickupTime.slice(0, 5)}`, stop.dropTime && `Drop ${stop.dropTime.slice(0, 5)}`, stop.monthlyFee && money(stop.monthlyFee)].filter(Boolean).join(", ")}</span></p>
+                <li key={stop.id} className="relative flex gap-4 pb-5 last:pb-0">
+                  {n < r.stops.length - 1 && <span aria-hidden className="absolute top-7 bottom-0 left-[13px] w-0.5 bg-area/30" />}
+                  <span aria-hidden className="relative flex size-7 shrink-0 items-center justify-center rounded-full bg-area text-xs font-semibold text-area-contrast tabular-nums">{n + 1}</span>
+                  <div className="min-w-0 flex-1 space-y-2 rounded-lg bg-muted/60 px-3.5 py-2.5">
+                    <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm"><span className="font-semibold">{stop.name}</span><span className="text-xs text-muted-foreground tabular-nums">{[stop.pickupTime && `Pickup ${stop.pickupTime.slice(0, 5)}`, stop.dropTime && `Drop ${stop.dropTime.slice(0, 5)}`, stop.monthlyFee && money(stop.monthlyFee)].filter(Boolean).join(", ")}</span></p>
                     {here.length === 0 ? <p className="text-xs text-muted-foreground">No students</p> : <ul className="grid gap-x-6 text-sm sm:grid-cols-2">{here.map((x) => <li key={x.id} className="flex justify-between gap-3 py-0.5"><span className="truncate">{x.student.fullName} <span className="text-xs text-muted-foreground">{x.student.admissionNumber}</span></span>{x.student.phone && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{x.student.phone}</span>}</li>)}</ul>}
                   </div>
                 </li>

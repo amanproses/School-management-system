@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { Archive, Info, Megaphone, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +13,8 @@ import { ErrorState, StatusBadge } from "@/components/feedback/states";
 import { FormModal, formSchema, type FormField, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { Panel } from "@/features/records/panels";
+import { DateLeaf } from "@/components/visual/figures";
+import { Facts, Panel } from "@/features/records/panels";
 import { asOptions } from "@/features/records/people-fields";
 import { choice, optionalDate, requiredText } from "@/features/resources/schemas";
 import { api } from "@/lib/api";
@@ -86,7 +87,7 @@ export function AnnouncementsPage() {
       { key: "title", header: "Title", type: "text", width: 280, pinned: "start" },
       { key: "category", header: "Category", type: "enum", width: 120, options: categories, render: (r) => <StatusBadge status={String(r.category)} /> },
       ...(manage ? [{ key: "status", header: "Status", type: "enum" as const, width: 120, options: asOptions(["draft", "published", "archived"]), render: (r: GridRow) => <StatusBadge status={String(r.status)} /> }, { key: "targetAll", header: "Everyone", type: "boolean" as const, width: 110 }] : []),
-      { key: "authorName", header: "Posted by", type: "text", width: 160 }, { key: "publishedAt", header: "Published", type: "datetime", width: 180 }, { key: "expiresOn", header: "Hidden after", type: "date", width: 130 },
+      { key: "authorName", header: "Posted by", type: "text", width: 180, mark: "person" }, { key: "publishedAt", header: "Published", type: "datetime", width: 180 }, { key: "expiresOn", header: "Hidden after", type: "date", width: 130 },
     ],
   }), [router, manage]);
   return <><PageHeader title="Announcements" description="School notices and circulars" actions={manage && <Button size="sm" onClick={() => setOpen(true)}><Plus /> New announcement</Button>} /><CommonDataGrid config={config} />{open && <AnnouncementModal onClose={() => setOpen(false)} />}</>;
@@ -105,7 +106,7 @@ export function AnnouncementDetailPage({ id }: { id: string }) {
   const to = a.targetAll ? "Everyone at the school" : (a.targets ?? []).map((t) => t.label).join(", ");
   return (
     <>
-      <PageHeader title={a.title} description={[humanize(a.category), a.author?.name].filter(Boolean).join(", ")} actions={manage && (
+      <PageHeader title={a.title} description={[humanize(a.category), a.author?.name].filter(Boolean).join(", ")} media={a.publishedAt ? <DateLeaf date={a.publishedAt} /> : undefined} actions={manage && (
         <>
           <Button size="sm" variant="outline" onClick={() => setOpen("delete")}><Trash2 /> Delete</Button>
           <Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button>
@@ -113,16 +114,12 @@ export function AnnouncementDetailPage({ id }: { id: string }) {
           {a.status === "draft" && <Button size="sm" onClick={() => setOpen("publish")}><Send /> Publish</Button>}
         </>
       )} />
-      <Panel title="Notice" actions={manage && <StatusBadge status={a.status} />}>
-        <div className="space-y-4 p-4">
-          <p className="max-w-prose text-sm leading-relaxed break-words whitespace-pre-wrap">{a.body}</p>
-          <div className="flex flex-wrap gap-x-6 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-            <span>{a.publishedAt ? `Published ${formatDateTime(a.publishedAt)}` : `Created ${formatDateTime(a.createdAt)}`}</span>
-            {a.expiresOn && <span>Hidden after {formatDate(a.expiresOn)}</span>}
-            {manage && <span>To: {to}{a.sendEmail && ", also by email"}</span>}
-          </div>
-        </div>
-      </Panel>
+      <div className="stagger grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
+        <Panel title="Notice" icon={Megaphone} actions={manage && <StatusBadge status={a.status} />}><p className="max-w-prose px-5 py-5 text-[15px] leading-7 break-words whitespace-pre-wrap">{a.body}</p></Panel>
+        <Panel title="About this notice" icon={Info}><Facts items={[["Category", <StatusBadge key="c" status={a.category} />], [a.publishedAt ? "Published" : "Created", formatDateTime(a.publishedAt ?? a.createdAt)], ["Hidden after", formatDate(a.expiresOn)], ["Posted by", a.author?.name], ["Email", manage && a.sendEmail && "Also sent by email"]]} />
+          {manage && <p className="border-t px-4 py-3 text-sm">To: {to}</p>}
+        </Panel>
+      </div>
       {open === "edit" && <AnnouncementModal record={a} onClose={() => setOpen(undefined)} />}
       {open === "publish" && <ConfirmDialog {...dialog} title="Publish this announcement?" description={`It is sent to: ${to}${a.sendEmail ? ". They also get it by email" : ""}. The recipients cannot be changed afterwards.`} confirmLabel="Publish" onConfirm={async () => { await api.post(`/announcements/${id}/publish`); toast.success("Announcement published"); await refresh(); }} />}
       {open === "archive" && <ConfirmDialog {...dialog} title="Archive this announcement?" description="Recipients no longer see it. You can still open it here." confirmLabel="Archive" onConfirm={async () => { await api.post(`/announcements/${id}/archive`); toast.success("Announcement archived"); await refresh(); }} />}

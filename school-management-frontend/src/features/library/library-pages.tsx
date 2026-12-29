@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BookPlus, Check, CopyPlus, Pencil, Plus, RotateCcw, Tags, Trash2 } from "lucide-react";
+import { ArrowLeft, BookMarked, BookOpen, BookPlus, Check, Copy, CopyPlus, Info, Pencil, Plus, RotateCcw, Tags, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -13,6 +13,8 @@ import { EmptyState, ErrorState, StatusBadge } from "@/components/feedback/state
 import { FormModal, formSchema, type FormField, type Values } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
+import { Meter, Ring, share } from "@/components/visual/figures";
+import { PersonMark, tintOf } from "@/components/visual/person";
 import { Facts, Panel } from "@/features/records/panels";
 import { asOptions } from "@/features/records/people-fields";
 import { ResourcePage, type Resource } from "@/features/resources/resource-page";
@@ -66,7 +68,7 @@ const categoriesResource: Resource<GridRow> = {
   endpoint: "/library/categories", manage: "library.manage", defaultSort: "name:asc",
   emptyHint: "For example Fiction, Science or Reference.",
   columns: [
-    { key: "name", header: "Name", type: "text", width: 220, pinned: "start" },
+    { key: "name", header: "Name", type: "text", width: 220, pinned: "start", mark: "thing" },
     { key: "description", header: "Description", type: "text", width: 320 },
   ],
   fields: [{ name: "name", label: "Name", required: true }, { name: "description", label: "Description" }],
@@ -84,10 +86,10 @@ export function LibraryPage() {
     onRowOpen: (r) => router.push(`/app/library/${r.id}`),
     empty: { title: "No books in the catalogue yet", description: "Add books and copies to start lending." },
     columns: [
-      { key: "title", header: "Title", type: "text", width: 240, pinned: "start" },
+      { key: "title", header: "Title", type: "text", width: 260, pinned: "start", mark: "thing" },
       { key: "author", header: "Author", type: "text", width: 180 },
       { key: "categoryName", header: "Category", type: "text", width: 140 },
-      { key: "availableCopies", header: "Available", type: "number", width: 110 },
+      { key: "availableCopies", header: "Available", type: "number", width: 130, render: (r) => <span className="inline-flex w-full items-center justify-end gap-2.5"><Meter value={share(Number(r.availableCopies), Number(r.totalCopies))} tone={Number(r.availableCopies) ? "good" : "bad"} className="max-w-14" />{String(r.availableCopies)}</span> },
       { key: "totalCopies", header: "Copies", type: "number", width: 100 },
       { key: "shelfLocation", header: "Shelf", type: "text", width: 100 },
       { key: "isbn", header: "ISBN", type: "text", width: 150, hidden: true },
@@ -125,14 +127,16 @@ export function BookDetailPage({ id }: { id: string }) {
   const manage = can("library.manage");
   return (
     <>
-      <PageHeader title={b.title} description={b.author} actions={manage && <><Button size="sm" variant="outline" onClick={() => setOpen("delete")}><Trash2 /> Delete</Button><Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button><Button size="sm" onClick={() => setOpen("copies")}><CopyPlus /> Add copies</Button></>} />
-      <div className="space-y-4">
-        <Panel title="Details">
+      <PageHeader title={b.title} description={b.author} media={<span aria-hidden data-area={tintOf(b.title)} className="relative flex h-16 w-12 shrink-0 items-center justify-center rounded-l-sm rounded-r-md bg-area text-area-contrast shadow-md before:absolute before:inset-y-0 before:left-1.5 before:w-px before:bg-white/35"><BookOpen className="size-5" /></span>} actions={manage && <><Button size="sm" variant="outline" onClick={() => setOpen("delete")}><Trash2 /> Delete</Button><Button size="sm" variant="outline" onClick={() => setOpen("edit")}><Pencil /> Edit</Button><Button size="sm" onClick={() => setOpen("copies")}><CopyPlus /> Add copies</Button></>} />
+      <div className="stagger grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
+        <Panel title="Details" icon={Info}>
+          <div className="flex items-center gap-4 border-b px-4 py-4"><Ring size={72} stroke={8} value={share(b.availableCopies, b.totalCopies)} tone={b.availableCopies ? "good" : "bad"}><span className="text-lg font-semibold">{b.availableCopies}</span></Ring><p className="text-sm"><span className="block font-semibold">{b.availableCopies ? "On the shelf" : "None on the shelf"}</span><span className="text-xs text-muted-foreground">{b.availableCopies ? "Ready to lend" : "Every copy is out or set aside"}</span></p></div>
           <Facts items={[["Category", b.category?.name], ["ISBN", b.isbn], ["Publisher", b.publisher], ["Year published", b.publicationYear], ["Edition", b.edition], ["Shelf", b.shelfLocation], ["Available", `${b.availableCopies} of ${b.totalCopies}`]]} />
         </Panel>
-        <Panel title="Copies">
+        <div className="min-w-0 space-y-4">
+        <Panel title="Copies" icon={Copy}>
           {b.copies.length === 0 ? <EmptyState title="No copies yet" className="py-8" /> : (
-            <ul className="divide-y">
+            <ul className="sheet-rows divide-y">
               {b.copies.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
                   <span className="min-w-0"><span className="font-medium tabular-nums">{c.accessionNumber}</span>{c.conditionNote && <span className="ml-2 text-xs text-muted-foreground">{c.conditionNote}</span>}</span>
@@ -147,17 +151,18 @@ export function BookDetailPage({ id }: { id: string }) {
           )}
         </Panel>
         {b.activeIssues.length > 0 && (
-          <Panel title="Currently issued">
-            <ul className="divide-y">
+          <Panel title="Currently issued" icon={BookMarked}>
+            <ul className="sheet-rows divide-y">
               {b.activeIssues.map((i) => (
                 <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                  <span><span className="font-medium">{i.student?.fullName ?? i.employee?.fullName}</span>, {i.copy.accessionNumber}</span>
+                  <span className="flex items-center gap-3"><PersonMark name={i.student?.fullName ?? i.employee?.fullName ?? "?"} /><span><span className="block font-medium">{i.student?.fullName ?? i.employee?.fullName}</span><span className="text-xs text-muted-foreground">{i.copy.accessionNumber}</span></span></span>
                   <span className="flex items-center gap-2 text-xs text-muted-foreground">Issued {formatDate(i.issuedOn)}, due {formatDate(i.dueOn)}{i.dueOn < localToday() && <StatusBadge status="overdue" />}</span>
                 </li>
               ))}
             </ul>
           </Panel>
         )}
+        </div>
       </div>
       {open === "edit" && <FormModal size="md" title="Edit book" description={b.title} groups={[{ fields: bookFields }]} schema={editSchema} record={b as unknown as Values} submitLabel="Save changes" onClose={close} onSubmit={async (v) => { await api.patch(`/library/books/${id}`, v); toast.success("Changes saved"); await refresh(); }} />}
       {open === "delete" && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Delete ${b.title}?`} description="The book leaves the catalogue. Its lending history is kept. A book with issued copies cannot be deleted." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/library/books/${id}`); toast.success("Book deleted"); await client.invalidateQueries({ queryKey: ["grid"] }); router.push("/app/library"); }} />}
@@ -195,8 +200,8 @@ export function IssuesPage() {
     columns: [
       { key: "title", header: "Book", type: "text", width: 210, pinned: "start" },
       { key: "accessionNumber", header: "Copy", type: "text", width: 120 },
-      { key: "studentName", header: "Student", type: "text", width: 170 },
-      ...(staff ? [{ key: "employeeName", header: "Staff", type: "text", width: 170 } as const] : []),
+      { key: "studentName", header: "Student", type: "text", width: 170, mark: "person" },
+      ...(staff ? [{ key: "employeeName", header: "Staff", type: "text", width: 170, mark: "person" } as const] : []),
       { key: "issuedOn", header: "Issued", type: "date", width: 120 },
       { key: "dueOn", header: "Due", type: "date", width: 120 },
       { key: "returnedOn", header: "Returned", type: "date", width: 120 },

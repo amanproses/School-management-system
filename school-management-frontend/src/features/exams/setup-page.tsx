@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Award, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -23,7 +23,7 @@ interface Band { grade: string; from: number | string; remark: string | null }
 interface Scale { [key: string]: unknown; id: string; name: string; isDefault: boolean; bands: Band[] }
 const types: Resource<GridRow> = {
   key: "exam-types", title: "Exam types", singular: "Exam type", description: "For example unit test or term examination", endpoint: "/exams/types", manage: "exam.create", defaultSort: "name:asc", emptyHint: "Add one before the first examination.",
-  columns: [{ key: "name", header: "Name", type: "text", width: 220, pinned: "start" }, { key: "description", header: "Description", type: "text", width: 320 }, { key: "isActive", header: "Status", type: "boolean", width: 110, render: (r) => <StatusBadge status={r.isActive ? "active" : "inactive"} /> }],
+  columns: [{ key: "name", header: "Name", type: "text", width: 220, pinned: "start", mark: "thing" }, { key: "description", header: "Description", type: "text", width: 320 }, { key: "isActive", header: "Status", type: "boolean", width: 110, render: (r) => <StatusBadge status={r.isActive ? "active" : "inactive"} /> }],
   fields: [{ name: "name", label: "Name", required: true }, { name: "description", label: "Description" }, { name: "isActive", label: "Active", kind: "switch" }],
   schema: formSchema(z.object({ name: requiredText("a name", 80), description: optionalText(255), isActive: z.boolean() })), defaults: { isActive: true },
 };
@@ -64,9 +64,9 @@ function Scales() {
   const close = () => setOpen(undefined);
   const manage = can("exam.create");
   return (
-    <Panel title="Grade scales" actions={manage && <Button size="sm" onClick={() => setOpen("new")}><Plus /> Add grade scale</Button>}>
+    <Panel title="Grade scales" icon={Award} actions={manage && <Button size="sm" onClick={() => setOpen("new")}><Plus /> Add grade scale</Button>}>
       {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !data ? <div className="p-4"><FormSkeleton rows={2} /></div> : data.length === 0 ? <EmptyState title="No grade scale yet" description="A standard scale is added with the first examination." className="py-8" />
-        : <ul className="divide-y">{data.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"><span className="min-w-0"><span className="flex items-center gap-2 font-medium">{s.name}{s.isDefault && <StatusBadge status="default" label="Default" />}</span><span className="text-xs text-muted-foreground">{s.bands.map((b) => `${b.grade} from ${b.from}%`).join(", ")}</span></span>{manage && <span className="flex gap-1"><Button size="icon-sm" variant="ghost" aria-label={`Edit ${s.name}`} onClick={() => setOpen({ edit: s })}><Pencil /></Button><Button size="icon-sm" variant="ghost" aria-label={`Delete ${s.name}`} onClick={() => setOpen({ remove: s })}><Trash2 /></Button></span>}</li>)}</ul>}
+        : <ul className="divide-y">{data.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 text-sm"><span className="min-w-0 flex-1 basis-72"><span className="flex items-center gap-2 font-semibold">{s.name}{s.isDefault && <StatusBadge status="default" label="Default" />}</span><span className="mt-2 flex flex-wrap gap-1.5">{[...s.bands].sort((a, b) => Number(b.from) - Number(a.from)).map((b) => <span key={b.grade} title={b.remark ?? undefined} className="inline-flex items-center gap-1.5 rounded-md bg-area/9 px-2 py-1 text-xs"><span className="font-semibold text-area">{b.grade}</span> from {b.from}%</span>)}</span></span>{manage && <span className="flex gap-1"><Button size="icon-sm" variant="ghost" aria-label={`Edit ${s.name}`} onClick={() => setOpen({ edit: s })}><Pencil /></Button><Button size="icon-sm" variant="ghost" aria-label={`Delete ${s.name}`} onClick={() => setOpen({ remove: s })}><Trash2 /></Button></span>}</li>)}</ul>}
       {open === "new" && <ScaleModal onClose={close} onDone={done} />}
       {typeof open === "object" && "edit" in open && <ScaleModal record={open.edit} onClose={close} onDone={done} />}
       {typeof open === "object" && "remove" in open && <ConfirmDialog open onOpenChange={(o) => !o && close()} destructive title={`Delete ${open.remove.name}?`} description="A scale that an examination uses cannot be deleted." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/exams/grade-scales/${open.remove.id}`); await done(); }} />}

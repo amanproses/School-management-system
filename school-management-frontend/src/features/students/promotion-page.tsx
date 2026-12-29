@@ -1,5 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -10,6 +11,7 @@ import { Pick } from "@/components/forms/pick";
 import { useOptions } from "@/components/forms/record-form";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
+import { PersonMark } from "@/components/visual/person";
 import { sectionLabel } from "@/features/records/people-fields";
 import { api } from "@/lib/api";
 
@@ -50,14 +52,15 @@ export function PromotionPage() {
   return (
     <>
       <PageHeader title="Promote students" description="Moves a section to the next session. Earlier years stay on each student's record." />
-      <div className="mb-4 grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Pick label="From session" value={from.sessionId} options={sessions.data ?? []} onChange={(sessionId) => change({ sessionId })} /><Pick label="From section" value={from.sectionId} options={sections} onChange={(sectionId) => change({ sectionId })} />
-        <Pick label="To session" value={to.sessionId} options={sessions.data ?? []} onChange={(sessionId) => setTo({ ...to, sessionId })} /><Pick label="To section" value={to.sectionId} options={sections} onChange={(sectionId) => setTo({ ...to, sectionId })} />
+      <div className="erp-card mb-4 grid items-end gap-4 rounded-xl p-4 lg:grid-cols-[1fr_auto_1fr]">
+        <fieldset className="grid gap-3 rounded-xl bg-muted/50 p-4 sm:grid-cols-2"><legend className="sr-only">Move from</legend><Pick label="From session" value={from.sessionId} options={sessions.data ?? []} onChange={(sessionId) => change({ sessionId })} /><Pick label="From section" value={from.sectionId} options={sections} onChange={(sectionId) => change({ sectionId })} /></fieldset>
+        <span aria-hidden className="mx-auto flex size-10 items-center justify-center self-center rounded-full bg-area text-area-contrast"><ArrowRight className="size-5 max-lg:rotate-90" /></span>
+        <fieldset className="grid gap-3 rounded-xl bg-area/8 p-4 sm:grid-cols-2"><legend className="sr-only">Move to</legend><Pick label="To session" value={to.sessionId} options={sessions.data ?? []} onChange={(sessionId) => setTo({ ...to, sessionId })} /><Pick label="To section" value={to.sectionId} options={sections} onChange={(sectionId) => setTo({ ...to, sectionId })} /></fieldset>
       </div>
       {students.error ? <ErrorState error={students.error} onRetry={() => void students.refetch()} /> : !source || !sessionName ? <EmptyState title="Choose a session and section" description="The students to move are listed here." /> : !students.data ? <FormSkeleton rows={5} /> : students.data.length === 0 ? <EmptyState title="No active students here" description="Everyone may have moved already." /> : (
-        <div className="rounded-lg border bg-card">
-          <ul className="divide-y">{students.data.map((s) => <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{s.fullName}</span><span className="text-xs text-muted-foreground">{[s.admissionNumber, s.rollNumber && `Roll no. ${s.rollNumber}`].filter(Boolean).join(" · ")}</span></span><div className="w-40 shrink-0"><Pick hideLabel label={`Action for ${s.fullName}`} value={actions[s.id] ?? "promote"} options={actionOptions} onChange={(v) => setActions({ ...actions, [s.id]: v as Action })} /></div></li>)}</ul>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3"><p className="text-sm text-muted-foreground">{problem ?? (counts.length ? counts.map(([a, n]) => `${n} to ${a}`).join(", ") : "No one selected")}</p><Button size="sm" disabled={Boolean(problem) || !chosen.length || chosen.length > 200} onClick={() => setConfirming(true)}>Review and confirm</Button></div>
+        <div className="erp-card rounded-xl">
+          <ul className="sheet-rows divide-y">{students.data.map((s) => <li key={s.id} className="flex items-center gap-3 px-4 py-2 text-sm"><PersonMark name={s.fullName} /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.fullName}</span><span className="text-xs text-muted-foreground">{[s.admissionNumber, s.rollNumber && `Roll no. ${s.rollNumber}`].filter(Boolean).join(" · ")}</span></span><div className="w-40 shrink-0"><Pick hideLabel label={`Action for ${s.fullName}`} value={actions[s.id] ?? "promote"} options={actionOptions} onChange={(v) => setActions({ ...actions, [s.id]: v as Action })} /></div></li>)}</ul>
+          <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t bg-card/95 px-4 py-3 backdrop-blur"><p className="text-sm text-muted-foreground">{problem ?? (counts.length ? counts.map(([a, n]) => `${n} to ${a}`).join(", ") : "No one selected")}</p><Button size="sm" disabled={Boolean(problem) || !chosen.length || chosen.length > 200} onClick={() => setConfirming(true)}>Review and confirm</Button></div>
         </div>
       )}
       <ConfirmDialog open={confirming} onOpenChange={setConfirming} title="Move these students?" description={`${counts.map(([a, n]) => `${n} to ${a}`).join(", ")}. All of them move together, or none if there is a problem.`} confirmLabel="Move students" onConfirm={run} />

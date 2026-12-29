@@ -8,9 +8,11 @@ import { cn } from "@/lib/utils";
 
 export function EmptyState({ icon: Icon = Inbox, title, description, action, className }: { icon?: LucideIcon; title: string; description?: string; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center gap-1.5 px-6 py-14 text-center", className)}>
-      <span className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-accent text-primary shadow-inner">
-        <Icon aria-hidden className="size-5" />
+    <div className={cn("flex flex-col items-center justify-center gap-1.5 tab-in px-6 py-12 text-center", className)}>
+      <span className="relative mb-3 flex h-15 w-13 items-center justify-center">
+        <span aria-hidden className="absolute inset-0 -rotate-8 rounded-lg border bg-card" />
+        <span aria-hidden className="absolute inset-0 rotate-6 rounded-lg border bg-card" />
+        <span className="relative flex size-full items-center justify-center overflow-hidden rounded-lg border bg-card text-area shadow-sm"><span aria-hidden className="ruled absolute inset-0 [mask-image:none]" /><Icon aria-hidden className="relative size-5.5" /></span>
       </span>
       <p className="text-sm font-semibold text-foreground">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
@@ -21,9 +23,11 @@ export function EmptyState({ icon: Icon = Inbox, title, description, action, cla
 export function ErrorState({ error, onRetry, className }: { error: unknown; onRetry?: () => void; className?: string }) {
   const requestId = error instanceof ApiError && error.status >= 500 ? error.requestId : undefined;
   return (
-    <div role="alert" className={cn("flex flex-col items-center justify-center gap-1.5 px-6 py-14 text-center", className)}>
-      <span className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
-        <CircleAlert aria-hidden className="size-5" />
+    <div role="alert" className={cn("flex flex-col items-center justify-center gap-1.5 tab-in px-6 py-12 text-center", className)}>
+      <span className="relative mb-3 flex h-15 w-13 items-center justify-center">
+        <span aria-hidden className="absolute inset-0 -rotate-8 rounded-lg border bg-card" />
+        <span aria-hidden className="absolute inset-0 rotate-6 rounded-lg border bg-card" />
+        <span className="relative flex size-full items-center justify-center overflow-hidden rounded-lg border bg-card text-destructive shadow-sm"><span aria-hidden className="ruled absolute inset-0 [mask-image:none]" /><CircleAlert aria-hidden className="relative size-5.5" /></span>
       </span>
       <p className="text-sm font-semibold text-foreground">{messageOf(error)}</p>
       {requestId && <p className="text-xs text-muted-foreground">Reference: {requestId}</p>}

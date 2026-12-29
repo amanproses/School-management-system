@@ -2,14 +2,14 @@
 import gsap from "gsap";
 import { BookOpenCheck, CalendarCheck2, GraduationCap, Users, Wallet } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { AuthScene } from "@/components/auth/auth-scene";
+import { SchoolArt } from "@/components/visual/school-art";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 const features = [
-  { icon: CalendarCheck2, title: "Attendance", text: "Marked by section, visible to parents the same day" },
-  { icon: Wallet, title: "Fees", text: "Invoices, online payments and receipts" },
-  { icon: BookOpenCheck, title: "Examinations", text: "Marks, review and printed report cards" },
-  { icon: Users, title: "Portals", text: "One sign-in for staff, parents and students" },
+  { icon: CalendarCheck2, title: "Attendance", area: "classroom", text: "Marked by section, visible to parents the same day" },
+  { icon: Wallet, title: "Fees", area: "fees", text: "Invoices, online payments and receipts" },
+  { icon: BookOpenCheck, title: "Examinations", area: "exams", text: "Marks, review and printed report cards" },
+  { icon: Users, title: "Portals", area: "people", text: "One sign-in for staff, parents and students" },
 ];
 export default function AuthLayout({ children }: { children: ReactNode }) {
   const heroRef = useRef<HTMLDivElement>(null);
@@ -44,70 +44,54 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
   return (
     <main className="relative flex min-h-dvh w-full overflow-x-clip bg-background">
-      {/* Subtle theme-aware ambient glow behind form panel */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 overflow-hidden lg:left-[54%]"
-      >
-        <div className="animate-pulse-glow absolute -top-28 -right-24 size-96 rounded-full bg-primary/12 blur-3xl dark:bg-primary/20" />
-        <div className="animate-pulse-glow absolute -bottom-28 -left-24 size-80 rounded-full bg-brand-cyan/10 blur-3xl dark:bg-brand-cyan/15" />
-      </div>
-
-      {/* Split-screen Left Interactive 3D Showcase (Desktop) */}
+      {/* Split-screen Left showcase (Desktop) */}
       <section
         ref={heroRef}
         aria-label="Platform highlights"
-        className="brand-gradient relative hidden w-[54%] flex-col justify-between overflow-hidden p-10 text-white lg:flex xl:p-14"
+        className="on-ink bg-ink relative hidden w-[54%] flex-col justify-between overflow-hidden p-10 text-white lg:sticky lg:top-0 lg:flex lg:h-dvh xl:p-14"
       >
-        {/* Architectural grid pattern */}
-        <div aria-hidden className="auth-grid-pattern pointer-events-none absolute inset-0" />
-        {/* Soft luminous orbs */}
-        <div aria-hidden className="pointer-events-none absolute -top-24 -left-24 size-96 rounded-full bg-white/10 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute right-0 bottom-0 size-80 rounded-full bg-cyan-300/20 blur-3xl" />
-        {/* Interactive Three.js 3D Constellation Scene */}
-        <AuthScene />
-
+        <div aria-hidden className="squared pointer-events-none absolute inset-0" />
         {/* Top Brand Mark */}
         <div data-hero-stagger className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-xl border border-white/25 bg-white/15 shadow-lg backdrop-blur-md">
-              <GraduationCap className="size-5.5 text-white" />
+            <span className="flex size-10 items-center justify-center rounded-xl bg-marigold text-ink">
+              <GraduationCap className="size-5.5" />
             </span>
             <div>
               <p className="text-base font-bold tracking-tight text-white">PreSkool SMS</p>
-              <p className="text-xs text-indigo-100/85">School &amp; College ERP</p>
+              <p className="text-xs text-white/75">School &amp; College ERP</p>
             </div>
           </div>
         </div>
 
-        {/* Center Headline & Floating Glassmorphic Preview Cards */}
-        <div className="relative z-10 my-auto space-y-8 py-8">
+        {/* Headline and what is inside */}
+        <div className="relative z-10 pt-10">
           <div className="max-w-lg space-y-4">
             <h2
               data-hero-stagger
-              className="text-3xl leading-[1.15] font-bold tracking-tight text-white xl:text-4xl"
+              className="text-3xl leading-[1.15] font-heading font-semibold tracking-tight text-white xl:text-[2.75rem]"
             >
               Everything your school does, in one place.
             </h2>
             <p
               data-hero-stagger
-              className="text-sm leading-relaxed text-indigo-100/90 xl:text-base"
+              className="text-sm leading-relaxed text-white/80 xl:text-base"
             >
               Admissions, timetables, homework, library, transport and reports for staff, parents and students.
             </p>
           </div>
+        </div>
 
-          <ul data-hero-stagger className="grid max-w-lg gap-x-8 gap-y-4 sm:grid-cols-2">
-            {features.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="flex gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10"><Icon aria-hidden className="size-4.5" /></span>
-                <span><span className="block text-sm font-semibold">{title}</span><span className="block text-xs leading-relaxed text-indigo-100/85">{text}</span></span>
+        <SchoolArt className="relative -mx-10 min-h-0 flex-1 xl:-mx-14" scale={1.4} />
+        <ul data-hero-stagger className="grid gap-x-8 gap-y-4 relative z-10 grid-cols-2">
+            {features.map(({ icon: Icon, title, text, area }) => (
+              <li key={title} data-area={area} className="flex gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-area text-area-contrast"><Icon aria-hidden className="size-4.5" /></span>
+                <span><span className="block text-sm font-semibold">{title}</span><span className="block text-xs leading-relaxed text-white/75">{text}</span></span>
               </li>
             ))}
           </ul>
-        </div>
-
-        <p data-hero-stagger className="relative z-10 text-xs text-indigo-100/80">Each person sees only what their role allows.</p>
+        <p data-hero-stagger className="relative z-10 mt-6 border-t border-white/15 pt-4 text-xs text-white/75">Each person sees only what their role allows.</p>
       </section>
 
       {/* Right Auth Form Panel */}
@@ -120,7 +104,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <div className="w-full max-w-[420px]">
           {/* Mobile Brand Lockup */}
           <div className="mb-6 flex items-center justify-center gap-3 lg:hidden">
-            <span className="brand-gradient flex size-10 items-center justify-center rounded-xl text-white shadow-md shadow-primary/25">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-marigold text-ink">
               <GraduationCap className="size-5.5" />
             </span>
             <div>
@@ -129,13 +113,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          {/* Elevated Glass Card */}
+          {/* Form card */}
           <div
             ref={cardRef}
-            className="glass-panel relative overflow-hidden rounded-2xl border border-border/80 shadow-xl shadow-slate-900/6 dark:shadow-black/50"
+            className="erp-card relative overflow-hidden rounded-2xl shadow-xl"
           >
-            {/* Animated gradient shimmer bar */}
-            <div aria-hidden className="shimmer-bar h-1 w-full" />
             <div className="p-6 sm:p-8">{children}</div>
           </div>
 

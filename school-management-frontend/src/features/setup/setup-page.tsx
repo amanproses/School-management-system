@@ -17,7 +17,7 @@ import { api, messageOf } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface Status { currentStep: number; completedAt: string | null; steps: { step: number; key: string; required: boolean; ready: boolean; missing: string | null }[] }
-const Card = ({ children }: { children: ReactNode }) => <div className="max-w-2xl rounded-lg border bg-card p-4">{children}</div>;
+const Card = ({ children }: { children: ReactNode }) => <div className="erp-card max-w-3xl rounded-xl p-5">{children}</div>;
 const views: { title: string; hint: string; body: ReactNode }[] = [
   { title: "School information", hint: "Your address appears on receipts and report cards.", body: <Card><ProfileSection part="details" /></Card> },
   { title: "Logo", hint: "Optional. You can add it later.", body: <Card><ProfileSection part="logo" /></Card> },
@@ -50,15 +50,15 @@ export function SetupPage() {
   return (
     <>
       <PageHeader title="Set up your school" description="Your progress is saved, so you can stop and continue later." />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <nav aria-label="Setup steps">
-          <div className="mb-3"><div role="progressbar" aria-label="Setup progress" aria-valuenow={done} aria-valuemin={0} aria-valuemax={views.length} className="h-1 overflow-hidden rounded-full bg-border"><motion.div className="h-full bg-primary" initial={false} animate={{ width: `${(done / views.length) * 100}%` }} /></div><p className="mt-1.5 text-xs text-secondary-foreground">{done} of {views.length} steps have data</p></div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <nav aria-label="Setup steps" className="erp-card self-start rounded-xl p-3 lg:sticky lg:top-20">
+          <div className="mb-3 px-1 pt-1"><div role="progressbar" aria-label="Setup progress" aria-valuenow={done} aria-valuemin={0} aria-valuemax={views.length} className="h-2 overflow-hidden rounded-full bg-muted"><motion.div className="h-full rounded-full bg-area" initial={false} animate={{ width: `${(done / views.length) * 100}%` }} /></div><p className="mt-1.5 text-xs text-secondary-foreground">{done} of {views.length} steps have data</p></div>
           <ol className="flex gap-1 overflow-x-auto pb-1 lg:flex-col">
             {[...views.map((v) => v.title), "Review and finish"].map((title, i) => {
               const step = data.steps[i];
               return (
-                <li key={title} className="shrink-0"><button type="button" aria-current={current === i + 1 ? "step" : undefined} disabled={go.isPending} onClick={() => go.mutate(i + 1)} className={cn("flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm text-secondary-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring", current === i + 1 && "bg-accent font-medium text-accent-foreground")}>
-                  <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border text-xs", step?.ready && "border-success bg-success text-white")}>{step?.ready ? <Check aria-label="Has data" className="size-3" /> : i + 1}</span>{title}
+                <li key={title} className="shrink-0"><button type="button" aria-current={current === i + 1 ? "step" : undefined} disabled={go.isPending} onClick={() => go.mutate(i + 1)} className={cn("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-secondary-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring", current === i + 1 && "bg-area/12 font-semibold text-foreground")}>
+                  <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums", current === i + 1 && "border-area text-area", step?.ready && "border-success bg-success text-white")}>{step?.ready ? <Check aria-label="Has data" className="size-3" /> : i + 1}</span>{title}
                 </button></li>
               );
             })}
@@ -67,11 +67,11 @@ export function SetupPage() {
         <div className="min-w-0">
           <AnimatePresence mode="wait" initial={false}>
             <motion.section key={current} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-              <h2 className="text-base font-semibold">{view?.title ?? "Review and finish"}</h2>
+              <h2 className="font-heading text-xl font-semibold tracking-tight">{view?.title ?? "Review and finish"}</h2>
               <p className="mb-4 text-sm text-muted-foreground">{view?.hint ?? (blocked.length ? "A few required steps still need data." : "Everything required is in place.")}</p>
               {view?.body ?? (
-                <ul className="max-w-2xl divide-y rounded-lg border bg-card">
-                  {data.steps.map((s) => <li key={s.key} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"><span className="flex items-center gap-2.5">{s.ready ? <Check aria-hidden className="size-4 text-success" /> : <CircleAlert aria-hidden className={cn("size-4", s.required ? "text-destructive" : "text-muted-foreground")} />}<span>{views[s.step - 1]!.title}{!s.ready && <span className="block text-xs text-muted-foreground">{s.missing}{s.required ? "" : " (optional)"}</span>}</span></span>{!s.ready && <Button variant="ghost" size="sm" onClick={() => go.mutate(s.step)}>Open</Button>}</li>)}
+                <ul className="sheet-rows erp-card max-w-3xl divide-y rounded-xl">
+                  {data.steps.map((s) => <li key={s.key} className="flex items-center justify-between gap-3 px-4 py-3 text-sm"><span className="flex items-center gap-3">{s.ready ? <Check aria-hidden className="size-4 text-success" /> : <CircleAlert aria-hidden className={cn("size-4", s.required ? "text-destructive" : "text-muted-foreground")} />}<span>{views[s.step - 1]!.title}{!s.ready && <span className="block text-xs text-muted-foreground">{s.missing}{s.required ? "" : " (optional)"}</span>}</span></span>{!s.ready && <Button variant="ghost" size="sm" onClick={() => go.mutate(s.step)}>Open</Button>}</li>)}
                 </ul>
               )}
             </motion.section>
