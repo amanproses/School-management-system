@@ -1,5 +1,6 @@
 import { QueryTypes } from 'sequelize';
 import { z } from 'zod';
+import { env } from '../../config/env.ts';
 import { inTransaction, sequelize } from '../../database/connection.ts';
 import { Role, School, SchoolRegistration, SchoolSubscription, SubscriptionPlan, User } from '../../database/models/index.ts';
 import { audit } from '../../shared/audit.ts';
@@ -9,6 +10,7 @@ import type { GridDefinition } from '../../shared/grid/grid.ts';
 import { createRouter, idParams } from '../../shared/http/router.ts';
 import type { Permission } from '../../shared/rbac/catalogue.ts';
 import { auditGrid } from '../audit/audit.routes.ts';
+import { createTestPassword } from '../auth/auth.service.ts';
 import * as registrations from '../registrations/registrations.service.ts';
 import { approveSchema, rejectSchema } from '../registrations/registrations.validator.ts';
 import { usersGrid } from '../users/users.grid.ts';
@@ -67,8 +69,9 @@ gridRoutes(r, '/schools', {
 r.get('/schools/:id', { ...allow('platform.schools.view'), params: idParams }, async ({ params }) => {
   const school = found(await School.findByPk(params.id), 'School');
   const [staff, subscription] = [await User.count({ where: { schoolId: school.id, userType: 'staff' } }), (await latestSubscription([school.id])).get(school.id) ?? null];
-  return { ...school.get({ plain: true }), staff, subscription };
+  return { ...school.get({ plain: true }), staff, subscription, testPasswords: env.TEST_PASSWORDS_ENABLED };
 });
+r.post('/schools/:id/test-password', { ...allow('platform.schools.manage'), params: idParams }, ({ params }) => createTestPassword(params.id));
 r.put('/schools/:id/status', { ...allow('platform.schools.manage'), params: idParams, body: z.object({ status: z.enum(['active', 'suspended']), reason: z.string().trim().max(500).optional() }).refine((v) => v.status === 'active' || (v.reason?.length ?? 0) >= 5, { path: ['reason'], message: 'Give a reason for suspending the school' }) }, ({ params, body }) =>
   inTransaction(async () => {
     const school = found(await School.findByPk(params.id, { lock: true }), 'School');

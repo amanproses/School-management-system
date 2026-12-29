@@ -22,9 +22,9 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 
 | Method | Path | Access |
 |---|---|---|
-| GET | `/academics/sessions` | `academic.view` or `academic.manage` |
-| GET | `/academics/sessions/export` | `academic.view` or `academic.manage` |
-| GET | `/academics/sessions/:id` | `academic.view` or `academic.manage` |
+| GET | `/academics/sessions` | `academic.view` or `transport.manage` |
+| GET | `/academics/sessions/export` | `academic.view` or `transport.manage` |
+| GET | `/academics/sessions/:id` | `academic.view` or `transport.manage` |
 | POST | `/academics/sessions` | `academic.manage` |
 | PATCH | `/academics/sessions/:id` | `academic.manage` |
 | DELETE | `/academics/sessions/:id` | `academic.manage` |
@@ -87,12 +87,22 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 |---|---|---|
 | GET | `/announcements` | `announcement.view` |
 | GET | `/announcements/export` | `announcement.view` |
+| GET | `/announcements/audience` | `announcement.manage` |
+| GET | `/announcements/recipients` | `announcement.manage` |
 | GET | `/announcements/:id` | `announcement.view` |
 | POST | `/announcements` | `announcement.manage` |
 | PATCH | `/announcements/:id` | `announcement.manage` |
 | POST | `/announcements/:id/publish` | `announcement.manage` |
 | POST | `/announcements/:id/archive` | `announcement.manage` |
 | DELETE | `/announcements/:id` | `announcement.manage` |
+
+### assistant
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/assistant` | signed-in |
+| POST | `/assistant/quick` | signed-in |
+| POST | `/assistant/ask` | signed-in |
 
 ### attendance
 
@@ -217,6 +227,7 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | GET | `/fees/invoices/export` | `fee.view` |
 | POST | `/fees/invoices` | `fee.create` |
 | POST | `/fees/invoices/generate` | `fee.create` |
+| POST | `/fees/invoices/transport` | `fee.create` |
 | GET | `/fees/invoices/:id` | `fee.view` |
 | POST | `/fees/invoices/:id/discount` | `fee.discount` |
 | POST | `/fees/invoices/:id/waive` | `fee.waive` |
@@ -264,6 +275,12 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 |---|---|---|
 | GET | `/health/live` | public |
 | GET | `/health/ready` | public |
+
+### home
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/home` | school-member |
 
 ### homework
 
@@ -360,6 +377,7 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | GET | `/platform/schools` | `platform.schools.view` |
 | GET | `/platform/schools/export` | `platform.schools.view` |
 | GET | `/platform/schools/:id` | `platform.schools.view` |
+| POST | `/platform/schools/:id/test-password` | `platform.schools.manage` |
 | PUT | `/platform/schools/:id/status` | `platform.schools.manage` |
 | PUT | `/platform/schools/:id/subscription` | `platform.plans.manage` |
 | GET | `/platform/plans` | `platform.plans.view` |
@@ -457,15 +475,15 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 
 | Method | Path | Access |
 |---|---|---|
-| GET | `/transport/vehicles` | `transport.view` |
-| GET | `/transport/vehicles/export` | `transport.view` |
-| GET | `/transport/vehicles/:id` | `transport.view` |
+| GET | `/transport/vehicles` | `transport.manage` |
+| GET | `/transport/vehicles/export` | `transport.manage` |
+| GET | `/transport/vehicles/:id` | `transport.manage` |
 | POST | `/transport/vehicles` | `transport.manage` |
 | PATCH | `/transport/vehicles/:id` | `transport.manage` |
 | DELETE | `/transport/vehicles/:id` | `transport.manage` |
-| GET | `/transport/drivers` | `transport.view` |
-| GET | `/transport/drivers/export` | `transport.view` |
-| GET | `/transport/drivers/:id` | `transport.view` |
+| GET | `/transport/drivers` | `transport.manage` |
+| GET | `/transport/drivers/export` | `transport.manage` |
+| GET | `/transport/drivers/:id` | `transport.manage` |
 | POST | `/transport/drivers` | `transport.manage` |
 | PATCH | `/transport/drivers/:id` | `transport.manage` |
 | DELETE | `/transport/drivers/:id` | `transport.manage` |
@@ -475,7 +493,8 @@ List endpoints accept `page`, `pageSize` (max 100), `search`, `sort=field:asc,ot
 | POST | `/transport/routes` | `transport.manage` |
 | PATCH | `/transport/routes/:id` | `transport.manage` |
 | DELETE | `/transport/routes/:id` | `transport.manage` |
-| GET | `/transport/routes/:id/detail` | `transport.view` |
+| GET | `/transport/routes/:id/detail` | `transport.manage` |
+| GET | `/transport/routes/:id/stops` | `transport.view` |
 | GET | `/transport/stops` | `transport.view` |
 | GET | `/transport/stops/export` | `transport.view` |
 | GET | `/transport/stops/:id` | `transport.view` |

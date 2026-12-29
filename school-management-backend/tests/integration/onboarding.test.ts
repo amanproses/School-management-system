@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AuditLog, Role, School, SchoolRegistration, SchoolSubscription, SubscriptionPlan, User } from '../../src/database/models/index.ts';
+import { env } from '../../src/config/env.ts';
 import { runAsPlatform } from '../../src/shared/context.ts';
 import { testOutbox } from '../../src/shared/mail.ts';
 import { roleTemplates } from '../../src/shared/rbac/role-templates.ts';
@@ -54,6 +55,34 @@ it('takes a new school from application to finished setup', async () => {
   await runAsPlatform(async () => {
     expect(await Role.count({ where: { schoolId: school!.id } })).toBe(roleTemplates.length);
     expect(await SchoolSubscription.findOne({ where: { schoolId: school!.id } })).toMatchObject({ status: 'trial', price: '24000.00' });
+  });
+});
+
+describe('test passwords', () => {
+  const approve = async () => {
+    const reg = await apply();
+    const approved = await platform.post(`/platform/registrations/${reg.id}/approve`, { code: unique('TST'), planId });
+    return { ...reg, path: `/platform/schools/${approved.body.data.schoolId}/test-password` };
+  };
+  it('lets a new school sign in without the email', async () => {
+    const reg = await approve();
+    const { body } = await platform.post(reg.path);
+    expect(body.data).toMatchObject({ email: reg.adminEmail });
+    const login = (password: string) => new Client().post('/auth/login', { email: reg.adminEmail, password });
+    expect((await login(body.data.password)).status).toBe(200);
+    // A second one replaces the first, and the emailed link no longer works.
+    const again = (await platform.post(reg.path)).body.data.password;
+    expect((await login(body.data.password)).status).toBe(401);
+    expect((await login(again)).status).toBe(200);
+    const token = /token=([\w-]+)/.exec(testOutbox.filter((m) => m.to === reg.adminEmail).at(-1)!.text)![1];
+    expect((await new Client().post('/auth/activate', { token, password: PASSWORD })).status).toBe(400);
+  });
+  it('is refused to school users and when turned off', async () => {
+    const reg = await approve();
+    const staff = await signIn(await makeSchool(), ['school_admin']);
+    expect((await staff.post(reg.path)).status).toBe(403);
+    env.TEST_PASSWORDS_ENABLED = false;
+    try { expect((await platform.post(reg.path)).body.error.code).toBe('TEST_PASSWORDS_OFF'); } finally { env.TEST_PASSWORDS_ENABLED = true; }
   });
 });
 

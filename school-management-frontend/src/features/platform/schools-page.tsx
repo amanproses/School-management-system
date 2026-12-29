@@ -19,7 +19,7 @@ import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
-interface SchoolDetail { id: string; name: string; code: string; email: string; phone: string; city: string | null; state: string | null; status: "active" | "suspended"; onboardingCompletedAt: string | null; createdAt: string; staff: number; subscription: { planId: string; status: string; startsOn: string; endsOn: string; plan: { name: string } } | null }
+interface SchoolDetail { id: string; name: string; code: string; email: string; phone: string; city: string | null; state: string | null; status: "active" | "suspended"; onboardingCompletedAt: string | null; createdAt: string; staff: number; testPasswords: boolean; subscription: { planId: string; status: string; startsOn: string; endsOn: string; plan: { name: string } } | null }
 const subscriptionSchema = z.object({ planId: choice("a plan"), status: choice("a status"), startsOn: requiredDate, endsOn: requiredDate }).refine((v) => v.endsOn >= v.startsOn, { path: ["endsOn"], message: "Must not be before the start date" });
 const statusSchema = z.object({ reason: z.string().trim().max(500) });
 const statuses = ["trial", "active", "expired", "cancelled"].map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }));
@@ -63,6 +63,26 @@ function StatusForm({ school }: { school: SchoolDetail }) {
     </form></FormLimits>
   );
 }
+/** For testing without email. The API refuses this unless TEST_PASSWORDS_ENABLED is set. */
+function TestLogin({ schoolId }: { schoolId: string }) {
+  const [login, setLogin] = useState<{ name: string; email: string; password: string }>();
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    try { setLogin(await api.post<{ name: string; email: string; password: string }>(`/platform/schools/${schoolId}/test-password`)); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not create a password"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="space-y-3 border-t p-4">
+      <h3 className="text-sm font-semibold">Test login</h3>
+      <p className="text-sm text-muted-foreground">Creates a new password for this school&apos;s administrator. Their current password stops working and they are signed out.</p>
+      {login && <div className="select-text rounded-md border" aria-live="polite"><Facts items={[["Email", login.email], ["Password", <code key="p" className="break-all">{login.password}</code>]]} /></div>}
+      {login && <p className="text-sm text-muted-foreground">Copy it now. It is not shown again after you close this window.</p>}
+      <LoadingButton type="button" size="sm" variant="outline" loading={busy} onClick={() => void create()}>{login ? "Create another password" : "Create test password"}</LoadingButton>
+    </section>
+  );
+}
 function SchoolModal({ id, onClose }: { id: string; onClose: () => void }) {
   const { can } = useSession();
   const { data: school, error, refetch, dataUpdatedAt } = useQuery({ queryKey: ["platform-school", id], queryFn: () => api.get<SchoolDetail>(`/platform/schools/${id}`), staleTime: 0 });
@@ -72,6 +92,7 @@ function SchoolModal({ id, onClose }: { id: string; onClose: () => void }) {
         <ModalBody className="px-2 py-1">
           <div className="border-b pb-1"><Facts items={[["Status", <StatusBadge key="s" status={school.status} />], ["Location", [school.city, school.state].filter(Boolean).join(", ") || "–"], ["Email", school.email], ["Phone", school.phone], ["Staff accounts", String(school.staff)], ["Joined", formatDateTime(school.createdAt)], ["Setup", school.onboardingCompletedAt ? `Finished ${formatDateTime(school.onboardingCompletedAt)}` : "Not finished"]]} /></div>
           {can("platform.plans.manage") && <SubscriptionForm key={`p${dataUpdatedAt}`} school={school} />}
+          {school.testPasswords && can("platform.schools.manage") && <TestLogin schoolId={school.id} />}
           {can("platform.schools.manage") && <StatusForm key={`s${dataUpdatedAt}`} school={school} />}
         </ModalBody>
       )}
