@@ -160,6 +160,26 @@ export async function setPasswordWithToken(token: string, password: string, purp
   });
 }
 
+/** For testing without email. Replaces the password of the school's first administrator and returns it once. Only the hash is stored. */
+export async function createTestPassword(schoolId: string) {
+  if (!env.TEST_PASSWORDS_ENABLED) throw forbidden('Test passwords are turned off', 'TEST_PASSWORDS_OFF');
+  const password = `Test1-${randomToken().slice(0, 12)}`;
+  const passwordHash = await hashPassword(password);
+  return inTransaction(async () => {
+    const user = found(await runAsPlatform(() => User.findOne({
+      where: { schoolId, status: ['active', 'invited'] }, order: [['createdAt', 'ASC'], ['id', 'ASC']],
+      include: [{ model: Role, as: 'roles', where: { code: 'school_admin' }, through: { attributes: [] } }],
+    })), 'School administrator');
+    await inUserScope(user, async () => {
+      await user.update({ passwordHash, passwordChangedAt: new Date(), status: 'active' });
+      await audit({ action: 'auth.test_password', entityType: 'user', entityId: user.id, summary: user.email });
+    });
+    await UserToken.update({ usedAt: new Date() }, { where: { userId: user.id, usedAt: null } });
+    await RefreshToken.update({ revokedAt: new Date() }, { where: { userId: user.id, revokedAt: null } });
+    return { name: user.name, email: user.email, password };
+  });
+}
+
 export async function changePassword(auth: AuthContext, currentPassword: string, newPassword: string) {
   const user = found(await runAsPlatform(() => User.findByPk(auth.userId)));
   if (!(await verifyPassword(user.passwordHash, currentPassword))) throw badRequest('Current password is incorrect');

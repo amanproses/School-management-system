@@ -43,6 +43,7 @@ const schema = z
     SUPER_ADMIN_EMAIL: optional,
     SUPER_ADMIN_PASSWORD: optional,
     DEMO_PASSWORD: optional,
+    TEST_PASSWORDS_ENABLED: z.preprocess(blank, z.stringbool().default(false)),
     ASSISTANT_ENABLED: z.preprocess(blank, z.stringbool().default(false)),
     ASSISTANT_URL: z.preprocess(blank, z.url().default('http://127.0.0.1:11434').refine(isPrivateHost, 'Must be this computer or a private network address')),
     ASSISTANT_MODEL: z.preprocess(blank, z.string().default('qwen3.5:4b').refine((m) => !/cloud$/i.test(m), 'Cloud models send school records to another company')),
